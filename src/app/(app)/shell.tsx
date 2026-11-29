@@ -27,12 +27,14 @@ export default function Shell({
 }) {
   const [open, setOpen] = useState(false);
   const logo = (
-    <div className="flex min-w-0 items-center gap-2.5">
-      <LogoMark size={38} badge badgeColor="var(--brand)" className="shrink-0" />
-      <div className="min-w-0">
-        <Wordmark width={128} className="block text-[#141414]" />
-        <div className="mt-1 max-w-40 truncate text-[11px] text-muted">{officeName}</div>
+    <div className="flex min-w-0 items-center gap-3">
+      {/* the mark with CASEORDER under it, as in the full logo */}
+      <div className="flex shrink-0 flex-col items-center gap-1">
+        <LogoMark size={34} badge badgeColor="var(--brand)" />
+        <Wordmark width={100} className="block text-[#141414]" />
       </div>
+      <span aria-hidden className="h-9 w-px shrink-0 bg-line" />
+      <div className="line-clamp-2 max-w-44 text-xs leading-snug font-semibold text-foreground">{officeName}</div>
     </div>
   );
   return (
