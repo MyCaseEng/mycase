@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { createClient as createSupabaseJs } from "@supabase/supabase-js";
 import { LogoFull } from "@/components/logo";
 import { TERMS_VERSION } from "@/lib/terms";
 import { isStaffId, toAuthEmail } from "@/lib/staff";
@@ -81,8 +82,13 @@ export default function LoginPage() {
           return;
         }
         if (!isMail) throw new Error("اكتب بريدك الإلكتروني كاملًا، مثل name@gmail.com");
-        const { error } = await supabase.auth.resetPasswordForEmail(email.toLowerCase(), {
-          redirectTo: `${origin}/auth/callback?next=/reset-password`,
+        // "implicit" links carry the session in the link itself, so they open in any browser
+        // (the Gmail app, another phone); the default one-time code works only in this browser.
+        const linkClient = createSupabaseJs(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+          auth: { flowType: "implicit", persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+        });
+        const { error } = await linkClient.auth.resetPasswordForEmail(email.toLowerCase(), {
+          redirectTo: `${origin}/reset-password`,
         });
         if (error) throw error;
         setMsg({ ok: true, text: "إن كان البريد مسجّلاً فستصلك رسالة لتعيين كلمة مرور جديدة." });
