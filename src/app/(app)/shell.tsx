@@ -28,7 +28,7 @@ export default function Shell({
   const [open, setOpen] = useState(false);
   const logo = (
     <div className="flex shrink-0 flex-col items-center gap-1" title={officeName}>
-      {/* the mark with CASEORDER under it, as in the full logo (the office name is in the letterhead above) */}
+      {/* used in the side menu; the letterhead above carries the logo on every page */}
       <LogoMark size={34} badge badgeColor="var(--brand)" />
       <Wordmark width={100} className="block text-[#141414]" />
     </div>
@@ -41,7 +41,6 @@ export default function Shell({
           <button onClick={() => setOpen(true)} aria-label="القائمة" className="my-2 rounded-lg border border-line px-2.5 py-1 text-lg xl:hidden">
             ☰
           </button>
-          <div className="py-2 xl:hidden">{logo}</div>
           <div className="hidden min-w-0 flex-1 justify-center xl:flex">
             <Nav horizontal owner={owner} />
           </div>

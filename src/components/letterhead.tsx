@@ -24,12 +24,16 @@ export default function Letterhead({
   else if (!expertName) person = "";
   return (
     <div className="border-b border-line bg-white">
-      {/* Country flag at the far right, expertise icon at the far left, the letterhead text in between. */}
+      {/* Platform logo at the far right, the office (expertise) medal at the far left, the letterhead text in between. */}
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 pb-3 pt-3.5">
         {/* Each medallion sits in the middle of its side space. The flag is a round flag, drawn for circles. */}
         <div className="flex justify-center">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={flagUrl(code)} alt="" title={countryName(code)} className={`${MEDAL} object-cover`} />
+          {/* the platform logo (CaseOrder), in the office color */}
+          <div className="flex flex-col items-center gap-2" aria-label="CaseOrder">
+            <LogoMark size={62} badge badgeColor="var(--brand)" className="md:hidden" />
+            <LogoMark size={88} badge badgeColor="var(--brand)" className="hidden md:block" />
+            <Wordmark width={120} className="hidden text-[#141414] md:block" />
+          </div>
         </div>
         <div className="min-w-0 text-center">
         <div className="font-ruqaa text-[26px] font-bold leading-snug text-brand md:text-[34px]">بسم الله الرحمن الرحيم</div>
@@ -50,18 +54,15 @@ export default function Letterhead({
           </div>
         )}
         <div className="mt-1.5 flex items-center justify-center gap-2 font-display text-[13.5px] font-medium text-muted">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={flagUrl(code)} alt="" className="size-5 rounded-full object-cover ring-1 ring-line" />
           <span>{countryName(code)}</span>
         </div>
         </div>
-        <div className="flex items-center justify-center xl:justify-evenly">
+        <div className="flex justify-center">
           <span title={specialtyOf(specialty).name} aria-label={specialtyOf(specialty).name} className={`${MEDAL} text-brand`}>
             <SpecialtyIcon code={specialty} className="size-7 md:size-12" />
           </span>
-          {/* the platform logo, large, beside the expertise medal (wide screens; smaller screens show it in the top bar) */}
-          <div className="hidden flex-col items-center gap-2 xl:flex" aria-label="CaseOrder">
-            <LogoMark size={84} badge badgeColor="var(--brand)" />
-            <Wordmark width={128} className="block text-[#141414]" />
-          </div>
         </div>
       </div>
     </div>
