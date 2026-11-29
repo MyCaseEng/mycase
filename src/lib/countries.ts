@@ -30,6 +30,8 @@ export const countryName = (code?: string | null) =>
 export const validCountry = (code: unknown) => (COUNTRIES.some(([c]) => c === code) ? String(code) : DEFAULT_COUNTRY);
 // Round flags drawn for circles (HatScripts circle-flags, free, every country), served from the project's own site.
 export const flagUrl = (code: string) => `https://hatscripts.github.io/circle-flags/flags/${code.toLowerCase()}.svg`;
+// The usual rectangular flag (flagcdn, free), for inline use beside a country name.
+export const rectFlagUrl = (code: string) => `https://flagcdn.com/${code.toLowerCase()}.svg`;
 
 // Platform colors per country. The look is calm and professional: white and grey surfaces, charcoal buttons,
 // and the country color only as a light touch (basmala, the active menu line, links, small badges).

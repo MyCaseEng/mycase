@@ -1,4 +1,4 @@
-import { countryName, flagUrl, validCountry } from "@/lib/countries";
+import { countryName, rectFlagUrl, validCountry } from "@/lib/countries";
 import { SpecialtyIcon, specialtyOf } from "@/lib/specialties";
 import { LogoMark, Wordmark } from "@/components/logo";
 
@@ -54,9 +54,10 @@ export default function Letterhead({
           </div>
         )}
         <div className="mt-1.5 flex items-center justify-center gap-2 font-display text-[13.5px] font-medium text-muted">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={flagUrl(code)} alt="" className="size-5 rounded-full object-cover ring-1 ring-line" />
           <span>{countryName(code)}</span>
+          {/* a small rectangular flag to the left of the country name */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={rectFlagUrl(code)} alt="" className="h-4 w-6 rounded-[3px] object-cover ring-1 ring-line" />
         </div>
         </div>
         <div className="flex justify-center">
