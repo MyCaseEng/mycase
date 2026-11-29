@@ -91,19 +91,19 @@ export default function LoginPage() {
   }[mode];
 
   return (
-    <main className="grid min-h-dvh flex-1 bg-white lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-      {/* the form (right side in Arabic) */}
-      <section className="flex items-center justify-center px-6 py-10 sm:px-10">
+    <main className="grid min-h-dvh flex-1 bg-[#141414] lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:bg-white">
+      {/* the form (right side in Arabic). On phones the whole page is black, with white fields. */}
+      <section className="flex items-center justify-center px-6 py-10 text-white sm:px-10 lg:text-[#141414] max-lg:[&_.text-muted]:text-white/70 max-lg:[&_input]:bg-white max-lg:[&_input]:text-[#141414] max-lg:[&_select]:bg-white max-lg:[&_select]:text-[#141414] max-lg:[&_.bg-background]:text-[#141414]">
         <div className={`w-full ${mode === "signup" ? "max-w-md" : "max-w-sm"}`}>
-          <div className="mb-10 flex justify-center text-[#141414] lg:hidden">
+          <div className="mb-10 flex justify-center text-white lg:hidden">
             <LogoFull width={230} />
           </div>
-          <h1 className="text-2xl font-bold text-[#141414]">{title}</h1>
-          <p className="mt-1.5 text-sm text-neutral-600">{sub}</p>
+          <h1 className="text-2xl font-bold">{title}</h1>
+          <p className="mt-1.5 text-sm text-white/65 lg:text-neutral-600">{sub}</p>
 
           <form onSubmit={submit} className="mt-7 space-y-4">
             <label className="block">
-              <span className="text-sm font-medium text-neutral-700">{mode === "signin" ? "البريد الإلكتروني أو معرّف الدخول" : "البريد الإلكتروني"}</span>
+              <span className="text-sm font-medium text-white/80 lg:text-neutral-700">{mode === "signin" ? "البريد الإلكتروني أو معرّف الدخول" : "البريد الإلكتروني"}</span>
               <input
                 type={mode === "signin" ? "text" : "email"}
                 required
@@ -113,12 +113,12 @@ export default function LoginPage() {
                 placeholder={mode === "signin" ? "name@gmail.com  أو  ahmed@qat123" : undefined}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="mt-1 w-full h-11 rounded-xl border border-neutral-300 bg-white px-3.5 outline-none transition focus:border-[#141414] focus:ring-2 focus:ring-black/10"
+                className="mt-1 w-full h-11 rounded-xl border border-neutral-300 bg-white px-3.5 outline-none transition focus:border-[#141414] focus:ring-2 focus:ring-white/30 lg:focus:ring-black/10"
               />
             </label>
             {mode !== "forgot" && (
               <label className="block">
-                <span className="text-sm font-medium text-neutral-700">كلمة المرور</span>
+                <span className="text-sm font-medium text-white/80 lg:text-neutral-700">كلمة المرور</span>
                 <input
                   type="password"
                   required
@@ -126,14 +126,14 @@ export default function LoginPage() {
                   autoComplete={mode === "signup" ? "new-password" : "current-password"}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="mt-1 w-full h-11 rounded-xl border border-neutral-300 bg-white px-3.5 outline-none transition focus:border-[#141414] focus:ring-2 focus:ring-black/10"
+                  className="mt-1 w-full h-11 rounded-xl border border-neutral-300 bg-white px-3.5 outline-none transition focus:border-[#141414] focus:ring-2 focus:ring-white/30 lg:focus:ring-black/10"
                 />
               </label>
             )}
             {mode === "signup" && (
               <>
                 <label className="block">
-                  <span className="text-sm font-medium text-neutral-700">تأكيد كلمة المرور</span>
+                  <span className="text-sm font-medium text-white/80 lg:text-neutral-700">تأكيد كلمة المرور</span>
                   <input
                     type="password"
                     required
@@ -141,7 +141,7 @@ export default function LoginPage() {
                     autoComplete="new-password"
                     value={confirm}
                     onChange={(e) => setConfirm(e.target.value)}
-                    className={`mt-1 w-full h-11 rounded-xl border px-3.5 outline-none transition focus:border-[#141414] focus:ring-2 focus:ring-black/10 ${confirm && confirm !== password ? "border-red-400" : "border-neutral-300"}`}
+                    className={`mt-1 w-full h-11 rounded-xl border px-3.5 outline-none transition focus:border-[#141414] focus:ring-2 focus:ring-white/30 lg:focus:ring-black/10 ${confirm && confirm !== password ? "border-red-400" : "border-neutral-300"}`}
                   />
                   {confirm && confirm !== password && <span className="text-xs text-red-700">كلمتا المرور غير متطابقتين.</span>}
                 </label>
@@ -159,24 +159,24 @@ export default function LoginPage() {
             )}
             <button
               disabled={busy}
-              className="h-11 w-full rounded-xl bg-[#141414] font-semibold text-white transition hover:bg-black disabled:opacity-60"
+              className="h-11 w-full rounded-xl bg-white font-semibold text-[#141414] transition hover:bg-neutral-200 disabled:opacity-60 lg:bg-[#141414] lg:text-white lg:hover:bg-black"
             >
               {busy ? "لحظة…" : title}
             </button>
           </form>
           <div className="mt-6 flex flex-wrap justify-between gap-2 text-sm">
             {mode !== "signin" && (
-              <button onClick={() => { setMode("signin"); setMsg(null); }} className="font-semibold text-[#141414] underline-offset-4 hover:underline">
+              <button onClick={() => { setMode("signin"); setMsg(null); }} className="font-semibold underline-offset-4 hover:underline">
                 عندي حساب، تسجيل الدخول
               </button>
             )}
             {mode !== "signup" && (
-              <button onClick={() => { setMode("signup"); setMsg(null); }} className="font-semibold text-[#141414] underline-offset-4 hover:underline">
+              <button onClick={() => { setMode("signup"); setMsg(null); }} className="font-semibold underline-offset-4 hover:underline">
                 إنشاء حساب جديد
               </button>
             )}
             {mode === "signin" && (
-              <button onClick={() => { setMode("forgot"); setMsg(null); }} className="text-neutral-600 underline-offset-4 hover:underline">
+              <button onClick={() => { setMode("forgot"); setMsg(null); }} className="text-white/65 underline-offset-4 hover:underline lg:text-neutral-600">
                 نسيت كلمة المرور؟
               </button>
             )}
