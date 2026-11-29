@@ -1,8 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import Image from "next/image";
+import { LogoMark, Wordmark } from "@/components/logo";
 import { notFound, redirect } from "next/navigation";
-import { BRAND } from "@/lib/brand";
 import { OfficeActions, TicketReply, SubscriptionCell, OrphanDelete } from "./controls";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Sub } from "@/lib/subscription";
@@ -117,9 +116,9 @@ async function Platform() {
     <div className="flex min-h-dvh flex-col">
       <header className="border-b border-line bg-white">
         <div className="mx-auto flex max-w-[1560px] items-center gap-3 px-4 py-3 lg:px-8">
-          <Image src="/icons/icon-192.png" alt="" width={32} height={32} className="rounded-lg" />
+          <LogoMark size={34} className="shrink-0 text-[#141414]" />
           <div className="flex-1">
-            <div className="font-display font-bold">{BRAND.name}</div>
+            <Wordmark width={128} className="block text-[#141414]" />
             <div className="text-[11px] text-muted">إدارة المنصة</div>
           </div>
           {mine?.length ? (

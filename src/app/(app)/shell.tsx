@@ -1,8 +1,7 @@
 "use client";
 import { useState } from "react";
-import Image from "next/image";
+import { LogoMark, Wordmark } from "@/components/logo";
 import Nav from "./nav";
-import { BRAND } from "@/lib/brand";
 import SupportButton from "@/components/support";
 
 // Wide screens: letterhead, then a top bar with the pages laid out horizontally (it stays on screen when scrolling).
@@ -29,10 +28,10 @@ export default function Shell({
   const [open, setOpen] = useState(false);
   const logo = (
     <div className="flex min-w-0 items-center gap-2.5">
-      <Image src="/icons/icon-192.png" alt="" width={32} height={32} className="rounded-lg" />
+      <LogoMark size={34} className="shrink-0 text-[#141414]" />
       <div className="min-w-0">
-        <div className="font-display text-base font-bold leading-tight text-foreground">{BRAND.name}</div>
-        <div className="max-w-40 truncate text-[11px] text-muted">{officeName}</div>
+        <Wordmark width={128} className="block text-[#141414]" />
+        <div className="mt-1 max-w-40 truncate text-[11px] text-muted">{officeName}</div>
       </div>
     </div>
   );

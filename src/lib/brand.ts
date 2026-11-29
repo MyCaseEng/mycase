@@ -1,8 +1,11 @@
-// Platform name and colors live here only, so renaming MyCase later is a one-file change.
+// Platform name and colors live here only, so a later rename is a one-file change.
+// (The staff login domain in staff.ts is NOT the brand: it stays as is so existing staff logins keep working.)
 export const BRAND = {
-  name: "MyCase",
-  shortName: "MyCase",
-  tagline: "منصة إدارة دعاوى الخبرة",
-  themeColor: "#8a1538",
-  backgroundColor: "#fbf8f3",
+  name: "CaseOrder",
+  shortName: "CaseOrder",
+  tagline: "منصة الخبرة القضائية والتحكيم",
+  taglineEn: "Judicial Expertise & Arbitration",
+  domain: "case-order.com",
+  themeColor: "#ffffff",
+  backgroundColor: "#ffffff",
 } as const;

@@ -1,9 +1,8 @@
 "use client";
 import { useState } from "react";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { BRAND } from "@/lib/brand";
+import { LogoFull } from "@/components/logo";
 import { TERMS_VERSION } from "@/lib/terms";
 import { isStaffId, toAuthEmail } from "@/lib/staff";
 import { OfficeFields, TermsBox } from "@/app/welcome/form";
@@ -88,14 +87,10 @@ export default function LoginPage() {
   return (
     <main className="flex flex-1 items-center justify-center p-6">
       <div className={`w-full ${mode === "signup" ? "max-w-md" : "max-w-sm"} rounded-2xl border border-line bg-white p-7 shadow-sm`}>
-        <div className="flex items-center gap-3">
-          <Image src="/icons/icon-192.png" alt="" width={44} height={44} className="rounded-xl" priority />
-          <div>
-            <div className="text-xl font-bold text-brand">{BRAND.name}</div>
-            <div className="text-xs text-muted">{BRAND.tagline}</div>
-          </div>
+        <div className="flex justify-center pt-1 text-[#141414]">
+          <LogoFull width={250} />
         </div>
-        <h1 className="mt-6 text-lg font-semibold">{title}</h1>
+        <h1 className="mt-7 text-lg font-semibold">{title}</h1>
 
         <form onSubmit={submit} className="mt-4 space-y-3">
           <label className="block">
