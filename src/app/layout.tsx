@@ -7,6 +7,8 @@ export const metadata: Metadata = {
   title: { default: BRAND.name, template: `%s · ${BRAND.name}` },
   description: BRAND.tagline,
   applicationName: BRAND.name,
+  // hidden from Google until the official launch (see robots.ts)
+  robots: { index: false, follow: false },
   appleWebApp: { capable: true, title: BRAND.name, statusBarStyle: "default" },
   icons: {
     icon: [{ url: "/icons/icon.svg", type: "image/svg+xml" }, { url: "/icons/icon-192.png", sizes: "192x192" }],
