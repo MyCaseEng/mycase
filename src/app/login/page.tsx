@@ -21,7 +21,7 @@ const arError = (m: string) =>
 export default function LoginPage() {
   const router = useRouter();
   const [mode, setMode] = useState<Mode>("signin");
-  const [email, setEmail] = useState("");
+  const [rawEmail, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
@@ -32,6 +32,9 @@ export default function LoginPage() {
     e.preventDefault();
     setBusy(true);
     setMsg(null);
+    // phones (Arabic keyboards, autofill) can slip in invisible direction marks or spaces
+    const email = rawEmail.normalize("NFKC").replace(/[\s\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, "");
+    const isMail = /^[^@]+@[^@]+\.[^@]+$/.test(email);
     const supabase = createClient();
     const origin = window.location.origin;
     try {
@@ -43,7 +46,7 @@ export default function LoginPage() {
         return;
       }
       if (mode === "signup") {
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) throw new Error("اكتب بريدًا إلكترونيًا صحيحًا. معرّفات الفريق يُنشئها مدير المكتب.");
+        if (!isMail) throw new Error("اكتب بريدًا إلكترونيًا صحيحًا. معرّفات الفريق يُنشئها مدير المكتب.");
         if (password.length < 8) throw new Error("كلمة المرور 8 أحرف على الأقل.");
         if (password !== confirm) throw new Error("كلمتا المرور غير متطابقتين.");
         if (!agree) throw new Error("يلزم الموافقة على شروط الاستخدام لإنشاء الحساب.");
@@ -52,7 +55,7 @@ export default function LoginPage() {
         const office = Object.fromEntries(["name", "country", "specialty", "reg", "display"].map((k) => [k, String(f.get(k) ?? "").trim()]));
         if (!office.name || !office.display) throw new Error("اكتب اسم المكتب واسمك كما يظهر للفريق.");
         const { data, error } = await supabase.auth.signUp({
-          email: email.trim(),
+          email: email.toLowerCase(),
           password,
           options: { emailRedirectTo: `${origin}/auth/callback`, data: { terms_version: TERMS_VERSION, office } },
         });
@@ -69,7 +72,8 @@ export default function LoginPage() {
           setMsg({ ok: true, text: "حسابات الفريق يعيد تعيين كلمة مرورها مدير المكتب من صفحة «الفريق». تواصل معه." });
           return;
         }
-        const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        if (!isMail) throw new Error("اكتب بريدك الإلكتروني كاملًا، مثل name@gmail.com");
+        const { error } = await supabase.auth.resetPasswordForEmail(email.toLowerCase(), {
           redirectTo: `${origin}/auth/callback?next=/reset-password`,
         });
         if (error) throw error;
@@ -101,17 +105,18 @@ export default function LoginPage() {
           <h1 className="text-2xl font-bold">{title}</h1>
           <p className="mt-1.5 text-sm text-white/65 lg:text-neutral-600">{sub}</p>
 
-          <form onSubmit={submit} className="mt-7 space-y-4">
+          <form onSubmit={submit} noValidate className="mt-7 space-y-4">
             <label className="block">
               <span className="text-sm font-medium text-white/80 lg:text-neutral-700">{mode === "signin" ? "البريد الإلكتروني أو معرّف الدخول" : "البريد الإلكتروني"}</span>
               <input
-                type={mode === "signin" ? "text" : "email"}
+                type="text"
+                inputMode="email"
                 required
                 dir="ltr"
                 autoCapitalize="none"
                 autoComplete={mode === "signin" ? "username" : "email"}
                 placeholder={mode === "signin" ? "name@gmail.com  أو  ahmed@qat123" : undefined}
-                value={email}
+                value={rawEmail}
                 onChange={(e) => setEmail(e.target.value)}
                 className="mt-1 w-full h-11 rounded-xl border border-neutral-300 bg-white px-3.5 outline-none transition focus:border-[#141414] focus:ring-2 focus:ring-white/30 lg:focus:ring-black/10"
               />
