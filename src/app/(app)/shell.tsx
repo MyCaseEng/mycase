@@ -28,7 +28,7 @@ export default function Shell({
   const [open, setOpen] = useState(false);
   const logo = (
     <div className="flex min-w-0 items-center gap-2.5">
-      <LogoMark size={34} className="shrink-0 text-[#141414]" />
+      <LogoMark size={38} badge className="shrink-0" />
       <div className="min-w-0">
         <Wordmark width={128} className="block text-[#141414]" />
         <div className="mt-1 max-w-40 truncate text-[11px] text-muted">{officeName}</div>

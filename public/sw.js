@@ -1,6 +1,6 @@
 // Minimal service worker: caches the app shell so CaseOrder opens fast and is installable.
 // Case data always comes from the network (never cached here).
-const CACHE = "caseorder-shell-v4";
+const CACHE = "caseorder-shell-v5";
 // Pages are never cached (they hold case data); only static assets are.
 const SHELL = ["/icons/icon-192.png", "/icons/icon-512.png"];
 const OFFLINE = '<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font-family:Tahoma,sans-serif;display:grid;place-items:center;height:100vh;margin:0;background:#ffffff;color:#141414"><div style="text-align:center"><h2 style="letter-spacing:.3em">CASEORDER</h2><p>لا يوجد اتصال بالإنترنت. أعد المحاولة بعد عودة الاتصال.</p></div></body></html>';

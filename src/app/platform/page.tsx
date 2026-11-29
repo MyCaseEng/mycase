@@ -116,7 +116,7 @@ async function Platform() {
     <div className="flex min-h-dvh flex-col">
       <header className="border-b border-line bg-white">
         <div className="mx-auto flex max-w-[1560px] items-center gap-3 px-4 py-3 lg:px-8">
-          <LogoMark size={34} className="shrink-0 text-[#141414]" />
+          <LogoMark size={38} badge className="shrink-0" />
           <div className="flex-1">
             <Wordmark width={128} className="block text-[#141414]" />
             <div className="text-[11px] text-muted">إدارة المنصة</div>
