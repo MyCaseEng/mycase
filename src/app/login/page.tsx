@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { LogoFull } from "@/components/logo";
@@ -27,6 +27,14 @@ export default function LoginPage() {
   const [busy, setBusy] = useState(false);
   const [agree, setAgree] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  // arriving from an email link that did not work (expired, already used, or opened elsewhere)
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("error") === "link") {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setMsg({ ok: false, text: "الرابط منتهي أو استُخدم من قبل. اطلب رابطًا جديدًا من «نسيت كلمة المرور؟»." });
+    }
+  }, []);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
