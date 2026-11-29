@@ -41,7 +41,7 @@ export default function Shell({
           <button onClick={() => setOpen(true)} aria-label="القائمة" className="my-2 rounded-lg border border-line px-2.5 py-1 text-lg xl:hidden">
             ☰
           </button>
-          <div className="py-2">{logo}</div>
+          <div className="py-2 xl:hidden">{logo}</div>
           <div className="hidden min-w-0 flex-1 justify-center xl:flex">
             <Nav horizontal owner={owner} />
           </div>

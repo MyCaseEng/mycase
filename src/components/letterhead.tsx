@@ -1,5 +1,6 @@
 import { countryName, flagUrl, validCountry } from "@/lib/countries";
 import { SpecialtyIcon, specialtyOf } from "@/lib/specialties";
+import { LogoMark, Wordmark } from "@/components/logo";
 
 const MEDAL =
   "flex size-[62px] items-center justify-center rounded-full bg-brand-soft ring-1 ring-gold/50 ring-offset-4 ring-offset-white md:size-[110px]";
@@ -52,10 +53,15 @@ export default function Letterhead({
           <span>{countryName(code)}</span>
         </div>
         </div>
-        <div className="flex justify-center">
+        <div className="flex items-center justify-center xl:justify-evenly">
           <span title={specialtyOf(specialty).name} aria-label={specialtyOf(specialty).name} className={`${MEDAL} text-brand`}>
             <SpecialtyIcon code={specialty} className="size-7 md:size-12" />
           </span>
+          {/* the platform logo, large, beside the expertise medal (wide screens; smaller screens show it in the top bar) */}
+          <div className="hidden flex-col items-center gap-2 xl:flex" aria-label="CaseOrder">
+            <LogoMark size={84} badge badgeColor="var(--brand)" />
+            <Wordmark width={128} className="block text-[#141414]" />
+          </div>
         </div>
       </div>
     </div>
