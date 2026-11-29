@@ -6,6 +6,7 @@ import StartChoice from "@/components/start-choice";
 import { createClient } from "@/lib/supabase/server";
 import { loadBoard, caseLabel, getOfficeInfo } from "@/lib/cases";
 import Letterhead from "@/components/letterhead";
+import { isStaffEmail } from "@/lib/staff";
 import { themeVars } from "@/lib/countries";
 import { caseAlerts, LEVEL_ORDER } from "@/lib/alerts";
 import { normCaseNo, fmtD, days } from "@/lib/format";
@@ -45,7 +46,7 @@ async function SignedIn({ children }: { children: React.ReactNode }) {
     .filter((g) => g.alerts.length)
     .sort((a, b) => LEVEL_ORDER[a.alerts[0].level] - LEVEL_ORDER[b.alerts[0].level]);
   return (
-    <Shell officeName={ctx.officeName} user={{ name: ctx.displayName, role: ROLE_LABEL[ctx.realRole] }} signOut={signOut} bell={<Bell groups={groups} />}
+    <Shell officeName={ctx.officeName} user={{ id: ctx.userId, name: ctx.displayName, role: ROLE_LABEL[ctx.realRole], email: ctx.email }} offices={ctx.offices} officeId={ctx.officeId} canCreateOffice={!isStaffEmail(ctx.email)} signOut={signOut} bell={<Bell groups={groups} />}
       theme={themeVars(info.country)}
       owner={owner === true}
       letterhead={<Letterhead officeName={ctx.officeName} expertName={info.expertName} country={info.country} specialty={info.specialty} />}

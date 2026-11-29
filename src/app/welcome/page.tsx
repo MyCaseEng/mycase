@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { BRAND } from "@/lib/brand";
@@ -13,28 +14,32 @@ async function signOut() {
   redirect("/login");
 }
 
-export default function WelcomePage() {
+export default function WelcomePage({ searchParams }: { searchParams: Promise<{ new?: string }> }) {
   return (
     <Suspense fallback={<div className="p-10 text-center text-muted">جارٍ التحميل…</div>}>
-      <Welcome />
+      <Welcome searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function Welcome() {
+async function Welcome({ searchParams }: { searchParams: Promise<{ new?: string }> }) {
+  // ?new=1: an account that already has an office creates another one (from the office switcher)
+  const more = (await searchParams).new === "1";
   const supabase = await createClient();
   const { data: u } = await supabase.auth.getUser();
   if (!u.user) redirect("/login");
   // team accounts belong to the office that made them; they never create an office
   if (isStaffEmail(u.user.email)) redirect("/suspended");
-  const { data: joined } = await supabase.rpc("accept_invitations");
-  if (joined && joined > 0) redirect("/");
-  // the platform owner never has to create an office
-  const { data: owner } = await supabase.rpc("is_platform_admin");
-  if (owner) redirect("/platform");
-  // a member already (e.g. the office was just created): go in
-  const { data: mine } = await supabase.from("members").select("office_id").eq("user_id", u.user.id).limit(1);
-  if (mine?.length) redirect("/");
+  if (!more) {
+    const { data: joined } = await supabase.rpc("accept_invitations");
+    if (joined && joined > 0) redirect("/");
+    // the platform owner never has to create an office
+    const { data: owner } = await supabase.rpc("is_platform_admin");
+    if (owner) redirect("/platform");
+    // a member already (e.g. the office was just created): go in
+    const { data: mine } = await supabase.from("members").select("office_id").eq("user_id", u.user.id).limit(1);
+    if (mine?.length) redirect("/");
+  }
   // details given in the one-step sign-up
   const o = (u.user.user_metadata as { office?: Record<string, unknown> } | undefined)?.office;
   const pending = o ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, String(v ?? "")])) : null;
@@ -48,7 +53,13 @@ async function Welcome() {
             {u.user.email}
           </p>
         </div>
-        {pending ? (
+        {more ? (
+          <>
+            <p className="text-sm text-muted">مكتب جديد بالحساب نفسه: تصبح مديره، وتنتقل بين مكاتبك من القائمة أعلى الصفحة.</p>
+            <OfficeForm more />
+            <Link href="/" className="block text-center text-sm text-muted underline-offset-4 hover:underline">رجوع إلى مكتبي</Link>
+          </>
+        ) : pending ? (
           <AutoSetup v={pending} />
         ) : (
           <>

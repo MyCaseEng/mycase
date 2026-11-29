@@ -8,8 +8,9 @@ import { PLANS, yearly, CURRENCY } from "@/lib/plans";
 type Res = { ok: boolean; text: string };
 
 export async function startTrial(): Promise<Res> {
+  const ctx = await getCtx();
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("start_trial");
+  const { data, error } = await supabase.rpc("start_trial", { p_office: ctx.officeId });
   if (error) return { ok: false, text: error.message };
   revalidatePath("/", "layout");
   return { ok: true, text: `بدأت تجربتك المجانية، وآخر يوم فيها ${String(data).replace(/-/g, ".")}.` };
@@ -31,7 +32,7 @@ export async function requestSubscription(planKey: string, cycle: "monthly" | "y
     page: "/",
   });
   if (error) return { ok: false, text: "تعذّر إرسال الطلب: " + error.message };
-  await supabase.rpc("start_trial");
+  await supabase.rpc("start_trial", { p_office: ctx.officeId });
   revalidatePath("/", "layout");
   return { ok: true, text: "وصل طلبك. سنرسل لك بيانات التحويل البنكي عبر نافذة «الدعم»، وخلال ذلك تعمل المنصة بالتجربة المجانية." };
 }

@@ -1,6 +1,8 @@
 import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
+import { OFFICE_COOKIE } from "@/lib/office-cookie";
 import { createClient } from "@/lib/supabase/server";
 import { TERMS_VERSION } from "@/lib/terms";
 import { isStaffEmail } from "@/lib/staff";
@@ -21,7 +23,9 @@ export type Ctx = {
   askStart: boolean;
   exploring: boolean; // first 24 hours, before that choice
   officeAgeDays: number;
+  offices: { id: string; name: string }[]; // every office this account belongs to (for the office switcher)
 };
+
 
 // Current user + office for every page in the app. Joins pending invitations first.
 // One office per user for now; an office switcher comes when someone belongs to two.
@@ -32,20 +36,24 @@ export const getCtx = cache(async (): Promise<Ctx> => {
   const claims = cl?.claims as { sub?: string; email?: string; user_metadata?: { terms_version?: string; must_change?: boolean } } | undefined;
   if (!claims?.sub) redirect("/login");
   const userId = claims.sub;
-  const findMember = () =>
+  const chosen = (await cookies()).get(OFFICE_COOKIE)?.value;
+  const findMembers = () =>
     supabase
       .from("members")
       .select("*, offices(name, created_at)")
       .eq("user_id", userId)
       .eq("is_active", true)
-      .order("created_at")
-      .limit(1)
-      .maybeSingle();
-  const [mem, terms] = await Promise.all([
-    findMember(),
+      .order("created_at");
+  const [mem, terms, joined] = await Promise.all([
+    findMembers(),
     supabase.from("terms_acceptances").select("version").eq("user_id", userId).eq("version", TERMS_VERSION).maybeSingle(),
+    // an office that invited this email joins the list (also for someone who already has an office)
+    isStaffEmail(claims.email) ? Promise.resolve({ data: 0 }) : supabase.rpc("accept_invitations"),
   ]);
-  let { data: m } = mem;
+  let all = mem.data ?? [];
+  if ((joined.data ?? 0) > 0) all = (await findMembers()).data ?? [];
+  // the chosen office if this account still belongs to it, else the first one
+  const m = all.find((x) => x.office_id === chosen) ?? all[0] ?? null;
   // a team account made by the expert starts with a temporary password
   if ((m as { must_change?: boolean } | null)?.must_change) redirect("/change-password");
   // the expert (office admin) accepts the terms once for the office; team members are covered by that.
@@ -53,11 +61,6 @@ export const getCtx = cache(async (): Promise<Ctx> => {
   if (m?.role === "admin" && !terms.error && !terms.data) {
     if (claims.user_metadata?.terms_version === TERMS_VERSION) await supabase.rpc("accept_terms", { p_version: TERMS_VERSION });
     else redirect("/accept-terms");
-  }
-  if (!m) {
-    // only when the user has no office yet: join any office that invited this email
-    await supabase.rpc("accept_invitations");
-    ({ data: m } = await findMember());
   }
   // a member whose office was suspended by the platform owner still sees their membership, but not the office
   if (m && !m.offices) redirect("/suspended");
@@ -88,6 +91,9 @@ export const getCtx = cache(async (): Promise<Ctx> => {
     askStart: notChosen && m.role === "admin" && ageH >= 24,
     exploring: notChosen && ageH < 24,
     officeAgeDays: Math.floor(ageH / 24),
+    offices: all
+      .filter((x) => x.offices)
+      .map((x) => ({ id: x.office_id as string, name: (x.offices as unknown as { name: string }).name })),
   };
 });
 

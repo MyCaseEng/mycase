@@ -60,13 +60,14 @@ export function TermsBox({ checked, onChange }: { checked?: boolean; onChange?: 
   );
 }
 
-export function OfficeForm({ v }: { v?: Partial<Record<string, string>> }) {
+export function OfficeForm({ v, more = false }: { v?: Partial<Record<string, string>>; more?: boolean }) {
   const [res, action] = useActionState<SetupRes, FormData>(createOfficeForm, null);
   useEffect(() => {
     if (res?.ok && !res.text) goIn();
   }, [res]);
   return (
     <form action={action} className="space-y-3">
+      {more && <input type="hidden" name="more" value="1" />}
       <OfficeFields v={v} />
       <TermsBox />
       <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">سنضيف إلى مكتبك دعوى نموذجية ببيانات تجريبية لتتعرّف على المنصة، ويمكنك حذفها متى شئت.</p>

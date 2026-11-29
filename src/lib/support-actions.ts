@@ -1,6 +1,8 @@
 "use server";
 // Help and support: a member writes to the platform owner (problem, suggestion, question) and later reads the reply.
+import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
+import { OFFICE_COOKIE } from "@/lib/office-cookie";
 
 export type Ticket = { id: string; kind: string; subject: string; body: string; status: string; reply: string | null; replied_at: string | null; created_at: string; files: string[] };
 export type Att = { name: string; url: string; image: boolean };
@@ -22,7 +24,10 @@ export async function sendTicket(_: unknown, f: FormData): Promise<{ ok: boolean
   const { data: cl } = await supabase.auth.getClaims();
   const uid = cl?.claims?.sub;
   if (!uid) return { ok: false, text: "سجّل الدخول أولاً." };
-  const { data: m } = await supabase.from("members").select("office_id").eq("user_id", uid).order("created_at").limit(1).maybeSingle();
+  // the office the user is working in now (the switcher's choice), else their first office
+  const chosen = (await cookies()).get(OFFICE_COOKIE)?.value;
+  const { data: ms } = await supabase.from("members").select("office_id").eq("user_id", uid).eq("is_active", true).order("created_at");
+  const m = ms?.find((x) => x.office_id === chosen) ?? ms?.[0];
   if (!m) return { ok: false, text: "لا يوجد مكتب مرتبط بحسابك." };
   const subject = String(f.get("subject") ?? "").trim().slice(0, 200);
   const body = String(f.get("body") ?? "").trim().slice(0, 5000);

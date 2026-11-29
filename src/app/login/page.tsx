@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { createClient as createSupabaseJs } from "@supabase/supabase-js";
 import { LogoFull } from "@/components/logo";
@@ -29,10 +30,13 @@ export default function LoginPage() {
   const [agree, setAgree] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
+  // from the account menu: "add another account" (the current one stays saved on this device)
+  const [adding, setAdding] = useState(false);
   // arriving from an email link that did not work (expired, already used, or opened elsewhere)
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (new URLSearchParams(window.location.search).has("add")) setAdding(true);
     if (new URLSearchParams(window.location.search).get("error") === "link") {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setMsg({ ok: false, text: "الرابط منتهي أو استُخدم من قبل. اطلب رابطًا جديدًا من «نسيت كلمة المرور؟»." });
     }
   }, []);
@@ -116,8 +120,15 @@ export default function LoginPage() {
           <div className="mb-10 flex justify-center text-white lg:hidden">
             <LogoFull width={230} />
           </div>
-          <h1 className="text-2xl font-bold">{title}</h1>
-          <p className="mt-1.5 text-sm text-white/65 lg:text-neutral-600">{sub}</p>
+          <h1 className="text-2xl font-bold">{adding && mode === "signin" ? "إضافة حساب آخر" : title}</h1>
+          <p className="mt-1.5 text-sm text-white/65 lg:text-neutral-600">
+            {adding && mode === "signin" ? "ادخل بالحساب الآخر، ويبقى حسابك الحالي محفوظًا في قائمة الحسابات." : sub}
+          </p>
+          {adding && (
+            <Link href="/" className="mt-2 inline-block text-sm font-semibold underline-offset-4 hover:underline">
+              ← رجوع إلى حسابي
+            </Link>
+          )}
 
           <form onSubmit={submit} noValidate className="mt-7 space-y-4">
             <label className="block">

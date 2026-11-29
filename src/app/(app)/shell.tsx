@@ -3,6 +3,7 @@ import { useState } from "react";
 import { LogoMark, Wordmark } from "@/components/logo";
 import Nav from "./nav";
 import SupportButton from "@/components/support";
+import AccountSwitcher from "@/components/account-switcher";
 
 // Wide screens: letterhead, then a top bar with the pages laid out horizontally (it stays on screen when scrolling).
 // Narrower screens: the same bar with a ☰ button that opens the pages as a side menu.
@@ -14,6 +15,9 @@ export default function Shell({
   letterhead,
   theme,
   owner,
+  offices,
+  officeId,
+  canCreateOffice,
   children,
 }: {
   owner: boolean;
@@ -21,7 +25,10 @@ export default function Shell({
   letterhead: React.ReactNode;
   bell: React.ReactNode;
   officeName: string;
-  user: { name: string; role: string };
+  user: { id: string; name: string; role: string; email: string };
+  offices: { id: string; name: string }[];
+  officeId: string;
+  canCreateOffice: boolean;
   signOut: () => Promise<void>;
   children: React.ReactNode;
 }) {
@@ -47,12 +54,7 @@ export default function Shell({
           <div className="ms-auto flex items-center gap-2 xl:ms-0">
             <SupportButton />
             {bell}
-            <div className="hidden text-left text-xs leading-tight sm:block">
-              <div className="font-semibold text-foreground">{user.name}</div>
-              <form action={signOut} className="flex gap-1.5 text-muted">
-                <span>{user.role}</span>·<button className="hover:text-red-700">خروج</button>
-              </form>
-            </div>
+            <AccountSwitcher user={user} offices={offices} officeId={officeId} canCreateOffice={canCreateOffice} signOut={signOut} />
           </div>
         </div>
       </header>

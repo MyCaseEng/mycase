@@ -34,7 +34,8 @@ export async function proxy(request: NextRequest) {
     url.search = "";
     return NextResponse.redirect(url);
   }
-  if (signedIn && path === "/login") {
+  // /login?add=1 lets a signed-in user add another account (the account menu)
+  if (signedIn && path === "/login" && !request.nextUrl.searchParams.has("add")) {
     const url = request.nextUrl.clone();
     url.pathname = "/";
     return NextResponse.redirect(url);
