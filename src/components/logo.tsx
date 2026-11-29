@@ -24,12 +24,15 @@ export function LogoMark({
   size = 40,
   bold = size < 64,
   badge = false,
+  badgeColor = "#141414",
   className = "",
 }: {
   size?: number;
   bold?: boolean;
   /** white mark inside a filled black disc (the app icon look) */
   badge?: boolean;
+  /** the disc color; "var(--brand)" follows the office theme */
+  badgeColor?: string;
   className?: string;
 }) {
   const ring = bold ? 6 : 4;
@@ -44,7 +47,7 @@ export function LogoMark({
       aria-label={BRAND.name}
       style={badge ? { color: "#ffffff" } : undefined}
     >
-      {badge && <circle cx="50" cy="50" r="50" fill="#141414" />}
+      {badge && <circle cx="50" cy="50" r="50" fill={badgeColor} />}
       <g transform={badge ? "translate(9 9) scale(0.82)" : undefined}>
         <circle
           cx="50"
