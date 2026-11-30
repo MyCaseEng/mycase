@@ -39,6 +39,7 @@ export function LogoMark({
   const line = bold ? 7 : 5;
   const neck = bold ? 5 : 3.6;
   const grip = bold ? 11 : 8.5;
+  const neckX = 13 + line / 2 + 2.5; // a small gap between the lens and the neck
   return (
     <svg
       width={size}
@@ -84,10 +85,10 @@ export function LogoMark({
             strokeLinecap="round"
           />
         )}
-        {/* Handle: a thin neck, then a thick rectangular grip. */}
+        {/* Handle: a thin neck (apart from the lens), then a thick rectangular grip. */}
         <g transform="translate(63 48) rotate(45)" fill="currentColor">
-          <rect x="15" y={-neck / 2} width="7" height={neck} />
-          <rect x="22" y={-grip / 2} width="24" height={grip} rx="1.2" />
+          <rect x={neckX} y={-neck / 2} width="6" height={neck} />
+          <rect x={neckX + 6} y={-grip / 2} width={46 - neckX - 6} height={grip} rx="1.2" />
         </g>
       </g>
     </svg>
