@@ -83,7 +83,7 @@ export function LogoMark({
           />
         )}
         <path
-          d="M74 59L93 78"
+          d="M80 65L95 80"
           stroke="currentColor"
           strokeWidth={line + 1.5}
           strokeLinecap="round"
