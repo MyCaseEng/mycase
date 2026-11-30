@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Modal } from "@/components/ui";
 import { GUIDE, guideImg } from "@/lib/guide";
+import { GuideSteps } from "@/components/guide-view";
 
 export type StartStep = { key: string; label: string; href: string; guide: string; done: boolean | "local" };
 
@@ -33,7 +34,7 @@ export default function StartHere({ steps }: { steps: StartStep[] }) {
         <h2 className="flex-1 font-semibold">
           ابدأ من هنا <span className="text-sm font-normal text-muted">· {n} من {steps.length}</span>
         </h2>
-        <Link href="/guide" className="text-sm text-brand hover:underline">دليل الاستخدام</Link>
+        <Link href="/help" className="text-sm text-brand hover:underline">دليل المستخدم</Link>
         <button
           onClick={() => {
             try { localStorage.setItem("mc-start-hidden", "1"); } catch {}
@@ -79,19 +80,15 @@ function HowTo({ id, onClose }: { id: string; onClose: () => void }) {
       <p className="text-muted">{g.intro}</p>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={guideImg(g.id)} alt={`صورة توضيحية: ${g.title}`} className="mt-3 max-h-[68vh] w-full rounded-xl border border-line bg-background object-contain" />
-      <ol className="mt-3 space-y-2">
-        {g.steps.map((t, i) => (
-          <li key={t} className="flex gap-2 leading-7">
-            <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-soft text-xs font-bold text-brand">{i + 1}</span>
-            <span>{t}</span>
-          </li>
-        ))}
-      </ol>
-      {g.href && g.open && (
-        <Link href={g.href} onClick={onClose} className="mt-4 inline-block rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white hover:bg-ink-hover">
-          افتح «{g.open}»
-        </Link>
-      )}
+      <div className="mt-3"><GuideSteps g={g} /></div>
+      <div className="mt-4 flex flex-wrap items-center gap-4">
+        {g.href && g.open && (
+          <Link href={g.href} onClick={onClose} className="rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white hover:bg-ink-hover">
+            افتح «{g.open}»
+          </Link>
+        )}
+        <Link href={`/help/${g.id}`} onClick={onClose} className="text-sm text-brand hover:underline">افتح الشرح في صفحة مستقلة ←</Link>
+      </div>
     </Modal>
   );
 }

@@ -211,6 +211,9 @@ export default function LoginPage() {
               </button>
             )}
           </div>
+          <Link href="/guide" className="mt-6 block rounded-lg border border-white/20 p-2.5 text-center text-sm font-medium hover:underline lg:border-line">
+            ما هي المنصة وكيف تعمل؟ دليل المستخدم بالصور ←
+          </Link>
         </div>
       </section>
 
