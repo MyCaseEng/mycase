@@ -3,7 +3,7 @@
 // Writes public/forms/<kind>.docx. The platform fills the {{KEYS}} with the office's and the case's data
 // (src/lib/forms.ts); an office that uploads its own template for a kind overrides the standard one.
 //
-// Regenerate:  node scripts/forms/build-forms.cjs && python3 scripts/forms/rtl_fix.py public/forms/*.docx
+// Regenerate:  node scripts/forms/build-forms.cjs && python3 scripts/forms/rtl_fix.py public/forms/*.docx && python3 scripts/forms/watermark.py public/forms/*.docx
 // Needs the `docx` npm package (npm i -D docx). Each {{KEY}} sits whole inside one text run, so the filler finds it.
 const fs = require("fs");
 const path = require("path");

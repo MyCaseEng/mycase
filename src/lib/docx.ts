@@ -120,7 +120,7 @@ export async function fillTemplateEx(
   const ents = await unzipEntries(b64ToBuf(templateB64));
   const td = new TextDecoder(), te = new TextEncoder();
   for (const en of ents) {
-    if (o.png && /^word\/media\/.+\.png$/i.test(en.name)) {
+    if (o.png && /^word\/media\/.+\.png$/i.test(en.name) && !/watermark/i.test(en.name)) {
       en.data = o.png;
       continue;
     }
