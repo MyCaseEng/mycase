@@ -96,35 +96,64 @@ export function bufToB64(buf: ArrayBuffer) {
   return btoa(bin);
 }
 
-export async function fillTemplate(templateB64: string, vars: Record<string, string>, lists: Record<string, string[]> = {}, swap: Record<string, string> = {}) {
-  const ents = await unzipEntries(b64ToBuf(templateB64));
-  const td = new TextDecoder(), te = new TextEncoder();
-  for (const en of ents) {
-    if (!/^word\/(document|header\d*|footer\d*)\.xml$/.test(en.name)) continue;
-    let x = td.decode(en.data);
-    for (const [k, items] of Object.entries(lists)) x = expandParaList(x, k, items.length ? items : ["…………………………………………"]);
-    x = x.replace(/\{\{([A-Z0-9_]+)\}\}/g, (_, k) => (vars[k] != null ? xmlEsc(vars[k]) : ""));
-    for (const [a, b] of Object.entries(swap)) x = x.split(a).join(b); // e.g. the accent colour
-    en.data = te.encode(x);
+export type DocEntry = { name: string; data: Uint8Array };
+export type FillOpts = {
+  lists?: Record<string, string[]>;
+  swap?: Record<string, string>; // e.g. the accent colour
+  raw?: Record<string, string>; // whole paragraphs holding {{KEY}} replaced by raw WordprocessingML (a table…)
+  png?: Uint8Array; // every picture in word/media (but the watermark) swapped for this PNG (the QR code)
+  edits?: Record<number, string | null>; // the i-th paragraph of the body rewritten as plain text (null = removed)
+};
+
+export const unzipDocx = (templateB64: string) => unzipEntries(b64ToBuf(templateB64));
+
+// Paragraphs of document.xml in document order (the same order as the DOM's w:p elements).
+export const PARA_RE = /<w:p(?:\s[^>]*?)?\/>|<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g;
+
+// Rewrites one paragraph as plain text: keeps its paragraph properties and the look of its main run.
+function rewritePara(p: string, text: string) {
+  if (/^<w:p[^>]*\/>$/.test(p)) p = p.replace(/\/>$/, "></w:p>");
+  const open = p.match(/^<w:p(?:\s[^>]*)?>/)![0];
+  const pPr = p.match(/<w:pPr>[\s\S]*?<\/w:pPr>/)?.[0] ?? "";
+  let rPr = "", best = -1;
+  for (const r of p.match(/<w:r(?:\s[^>]*)?>[\s\S]*?<\/w:r>/g) ?? []) {
+    const len = (r.match(/<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>/g) ?? []).join("").replace(/<[^>]+>/g, "").length;
+    if (len > best) {
+      best = len;
+      rPr = r.match(/<w:rPr>[\s\S]*?<\/w:rPr>/)?.[0] ?? "";
+    }
   }
-  return zipStore(ents);
+  const runs = text
+    .split("\n")
+    .map((line) => `<w:r>${rPr}<w:t xml:space="preserve">${xmlEsc(line)}</w:t></w:r>`)
+    .join(`<w:r>${rPr}<w:br/></w:r>`);
+  return `${open}${pPr}${runs}</w:p>`;
 }
 
-// Same as fillTemplate, plus: whole paragraphs holding {{KEY}} replaced by raw WordprocessingML (a table…),
-// and every picture in word/media swapped for the given PNG (the QR code).
-export async function fillTemplateEx(
-  templateB64: string,
-  vars: Record<string, string>,
-  o: { raw?: Record<string, string>; png?: Uint8Array; swap?: Record<string, string> } = {}
-) {
-  const ents = await unzipEntries(b64ToBuf(templateB64));
+export function applyParaEdits(xml: string, edits: Record<number, string | null>) {
+  if (!Object.keys(edits).length) return xml;
+  let i = -1;
+  return xml.replace(PARA_RE, (p) => {
+    i++;
+    if (!(i in edits) || /<w:drawing|<w:pict|<w:txbxContent/.test(p)) return p;
+    const t = edits[i];
+    return t == null ? "" : rewritePara(p, t);
+  });
+}
+
+// Fills a template already unzipped; returns the Word file and the filled XML parts (for the preview).
+export function buildDocx(src: DocEntry[], vars: Record<string, string>, o: FillOpts = {}) {
   const td = new TextDecoder(), te = new TextEncoder();
-  for (const en of ents) {
-    if (o.png && /^word\/media\/.+\.png$/i.test(en.name) && !/watermark/i.test(en.name)) {
-      en.data = o.png;
-      continue;
+  const parts: Record<string, string> = {};
+  const media: Record<string, Uint8Array> = {};
+  const ents = src.map((en) => {
+    if (/^word\/media\//i.test(en.name)) {
+      const data = o.png && /\.png$/i.test(en.name) && !/watermark/i.test(en.name) ? o.png : en.data;
+      media[en.name] = data;
+      return { name: en.name, data };
     }
-    if (!/^word\/(document|header\d*|footer\d*)\.xml$/.test(en.name)) continue;
+    if (/^word\/(numbering|styles)\.xml$/.test(en.name)) parts[en.name] = td.decode(en.data);
+    if (!/^word\/(document|header\d*|footer\d*|header-[a-z]+)\.xml$/.test(en.name)) return en;
     let x = td.decode(en.data);
     for (const [k, xml] of Object.entries(o.raw ?? {})) {
       const i = x.indexOf(`{{${k}}}`);
@@ -133,11 +162,38 @@ export async function fillTemplateEx(
       const e0 = x.indexOf("</w:p>", i) + 6;
       if (s0 >= 0 && e0 > 6) x = x.slice(0, s0) + xml + x.slice(e0);
     }
+    for (const [k, items] of Object.entries(o.lists ?? {})) x = expandParaList(x, k, items.length ? items : ["…………………………………………"]);
     x = x.replace(/\{\{([A-Z0-9_]+)\}\}/g, (_, k) => (vars[k] != null ? xmlEsc(vars[k]) : ""));
     for (const [a, b] of Object.entries(o.swap ?? {})) x = x.split(a).join(b);
-    en.data = te.encode(x);
+    if (en.name === "word/document.xml" && o.edits) x = applyParaEdits(x, o.edits);
+    parts[en.name] = x;
+    return { name: en.name, data: te.encode(x) };
+  });
+  return { blob: zipStore(ents), parts, media };
+}
+
+// The {{KEY}} placeholders a template uses, in the order they first appear.
+export function templateKeys(src: DocEntry[]) {
+  const td = new TextDecoder();
+  const keys: string[] = [];
+  for (const en of src) {
+    if (!/^word\/(document|header\d*|footer\d*)\.xml$/.test(en.name)) continue;
+    for (const m of td.decode(en.data).matchAll(/\{\{([A-Z0-9_]+)\}\}/g)) if (!keys.includes(m[1])) keys.push(m[1]);
   }
-  return zipStore(ents);
+  return keys;
+}
+
+export async function fillTemplate(templateB64: string, vars: Record<string, string>, lists: Record<string, string[]> = {}, swap: Record<string, string> = {}) {
+  return buildDocx(await unzipDocx(templateB64), vars, { lists, swap }).blob;
+}
+
+// Same as fillTemplate, plus raw XML for whole paragraphs and the PNG swap (the bundle's table and QR code).
+export async function fillTemplateEx(
+  templateB64: string,
+  vars: Record<string, string>,
+  o: { raw?: Record<string, string>; png?: Uint8Array; swap?: Record<string, string> } = {}
+) {
+  return buildDocx(await unzipDocx(templateB64), vars, o).blob;
 }
 export { xmlEsc };
 

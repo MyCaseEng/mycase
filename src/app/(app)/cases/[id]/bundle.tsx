@@ -3,9 +3,9 @@ import { useState, useTransition } from "react";
 import type { Case, QLetter } from "@/lib/cases";
 import type { OfficeInfo } from "@/lib/docs";
 import { bundleAuto, sortItems, showDate, EXPERT, GRP_LABEL, type BundleItem, type CaseFinal, type Grp } from "@/lib/bundle";
-import { bundleDocx } from "@/lib/bundle-doc";
-import { saveBlob, safeName } from "@/lib/docx";
-import { caseRef, normRole } from "@/lib/format";
+import { bundleJob } from "@/lib/bundle-doc";
+import DocEditor, { type EditorJob } from "../doc-editor";
+import { normRole } from "@/lib/format";
 import { Field, Modal, inputCls } from "@/components/ui";
 import Confirm2 from "@/components/confirm2";
 import { createClient } from "@/lib/supabase/client";
@@ -26,7 +26,7 @@ export default function BundlePanel({ c, letters, office, officeId, bundle, canW
   const [pending, start] = useTransition();
   const [edit, setEdit] = useState<BundleItem | "new" | null>(null);
   const [msg, setMsg] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [job, setJob] = useState<EditorJob | null>(null);
   if (!bundle)
     return (
       <section id="bundle" className={`${panel} scroll-mt-4`}>
@@ -49,17 +49,7 @@ export default function BundlePanel({ c, letters, office, officeId, bundle, canW
     start(() => moveItem(c.id, s));
   };
 
-  async function download() {
-    setBusy(true);
-    setMsg("");
-    try {
-      const blob = await bundleDocx(c, office, bundle!.items, link);
-      saveBlob(`حافظة المستندات - ${safeName(caseRef(c) || "دعوى")}.docx`, blob);
-    } catch (e) {
-      setMsg((e as Error).message);
-    }
-    setBusy(false);
-  }
+  const download = () => setJob(bundleJob(c, office, bundle!.items, link, async () => {}));
 
   return (
     <section id="bundle" className={`${panel} scroll-mt-4 space-y-4`}>
@@ -68,9 +58,10 @@ export default function BundlePanel({ c, letters, office, officeId, bundle, canW
           <h2 className="font-semibold">حافظة المستندات</h2>
           <p className="text-sm text-muted">فهرس ما يُسلَّم للمحكمة مع التقرير، ورابط الحافظة الكاملة. الترتيب: المحكمة، ثم مذكرات الرد، ثم محاضر الخبير، ثم مستندات كل طرف.</p>
         </div>
-        <button onClick={download} disabled={busy} className="rounded-lg bg-ink px-4 py-1.5 text-sm font-semibold text-white hover:bg-ink-hover disabled:opacity-60">
-          {busy ? "جارٍ الإعداد…" : "⬇ الحافظة المختصرة (Word)"}
+        <button onClick={download} className="rounded-lg bg-ink px-4 py-1.5 text-sm font-semibold text-white hover:bg-ink-hover">
+          ⬇ الحافظة المختصرة (Word)
         </button>
+        {job && <DocEditor job={job} onClose={() => setJob(null)} />}
       </div>
 
       {canWrite && missing.length > 0 && (

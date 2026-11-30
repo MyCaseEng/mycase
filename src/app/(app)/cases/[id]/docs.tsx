@@ -3,10 +3,9 @@ import { useMemo, useState } from "react";
 import type { Case, QLetter } from "@/lib/cases";
 import { refText, showRef, type Ref } from "@/lib/refs";
 import { caseDocs, LETTERS, sideLabel, type DocItem, type LetterKey, type OfficeInfo, type ProcRow } from "@/lib/docs";
-import { saveBlob, safeName } from "@/lib/docx";
 import { courtForm, documentsForm, minutesForm, questionsForm, reportForm, startForm, type Filled } from "@/lib/forms";
 import { currencyOf } from "@/lib/countries";
-import { makeForm } from "../form-loader";
+import DocEditor, { type EditorJob } from "../doc-editor";
 import { fmtD, srcOf, todayStr, caseRef } from "@/lib/format";
 import { Modal, inputCls } from "@/components/ui";
 import { logDoc } from "../doc-actions";
@@ -18,46 +17,35 @@ type Props = { c: Case; letters: QLetter[]; refs: Ref[]; prefix: string; office:
 
 export default function DocsPanel({ c, letters, refs, prefix, office, procRows, nums, canWrite, replyDays, onQuestions }: Props) {
   const docs = useMemo(() => caseDocs(c, letters, refs), [c, letters, refs]);
-  const [pick, setPick] = useState<DocItem | null>(null);
-  const [letter, setLetter] = useState<{ k: LetterKey; withRef: boolean } | null>(null);
-  const [busy, setBusy] = useState("");
-  const [err, setErr] = useState("");
+  const [job, setJob] = useState<EditorJob | null>(null);
+  const [letter, setLetter] = useState<LetterKey | null>(null);
 
-  // every document is one of the platform's standard forms, unless the office uploaded its own template for it
-  async function generate(d: DocItem, ref: string) {
-    setBusy(d.key);
-    setErr("");
-    try {
-      let f: Filled;
-      if (d.kind === "q" && d.qLetter) f = questionsForm(c, d.qLetter, office, ref);
-      else if (d.kind === "start" && d.party) f = startForm(c, d.party, office, ref, replyDays);
-      else if (d.kind === "meet" || d.kind === "insp") f = minutesForm(c, d.ev, office, ref, d.party ? [d.party] : d.parties, d.kind === "insp" ? "inspection" : "meeting");
-      else if (d.kind === "receipt" || d.kind === "handover") f = documentsForm(d.kind, c, office);
-      else f = reportForm(c, office, ref, letters, procRows, nums);
-      const name = `${d.label}${d.party ? " " + d.party.name.split(" ").slice(0, 3).join(" ") : ""} ${c.case_no ?? ""}${d.ev ? " " + d.ev.date : ""}`;
-      saveBlob(safeName(name) + ".docx", await makeForm(f, srcOf(c) || null, office.country));
-      await logDoc(c.id, `أنشأ ${d.label} (Word)`, (ref ? ref + " · " : "") + d.sub);
-    } catch (e) {
-      setErr((e as Error).message || "تعذّر إنشاء الملف.");
-    } finally {
-      setBusy("");
-    }
-  }
-
-  async function issueThen(d: DocItem) {
-    const title = `${d.label}${d.party ? " — " + d.party.name : ""}`;
-    const r = await issueRef(c.id, d.category!, title, d.ev?.id ?? null);
-    if (!r?.ok) return setErr(r?.text ?? "تعذّر إصدار الرقم.");
-    await generate(d, r.ref!);
-  }
-
-  function choose(d: DocItem, how: "use" | "issue" | "none") {
-    setPick(null);
+  // every document is one of the platform's standard forms, unless the office uploaded its own template for it;
+  // it opens in the preview first, where the fields and any paragraph can be edited before the Word file is made
+  function open(d: DocItem) {
     if (d.kind === "qsetup") return onQuestions();
-    if (d.kind === "letter") return setLetter({ k: d.letter!, withRef: how === "issue" });
-    if (how === "use") return generate(d, d.ref ? refText(d.ref, prefix) : "");
-    if (how === "issue") return issueThen(d);
-    return generate(d, "");
+    if (d.kind === "letter") return setLetter(d.letter!);
+    const build = (ref: string): Filled => {
+      if (d.kind === "q" && d.qLetter) return questionsForm(c, d.qLetter, office, ref);
+      if (d.kind === "start" && d.party) return startForm(c, d.party, office, ref, replyDays);
+      if (d.kind === "meet" || d.kind === "insp") return minutesForm(c, d.ev, office, ref, d.party ? [d.party] : d.parties, d.kind === "insp" ? "inspection" : "meeting");
+      if (d.kind === "receipt" || d.kind === "handover") return documentsForm(d.kind, c, office);
+      return reportForm(c, office, ref, letters, procRows, nums);
+    };
+    const kind = build("").kind;
+    setJob({
+      title: d.label + (d.party ? " — " + d.party.name : ""),
+      sub: `${caseRef(c)} · ${d.sub}`,
+      fileName: `${d.label}${d.party ? " " + d.party.name.split(" ").slice(0, 3).join(" ") : ""} ${c.case_no ?? ""}${d.ev ? " " + d.ev.date : ""}`,
+      kind,
+      src: srcOf(c) || null,
+      country: office.country,
+      build,
+      refNow: d.ref ? refText(d.ref, prefix) : undefined,
+      refLabel: d.category,
+      issue: canWrite && d.category ? () => issueRef(c.id, d.category!, `${d.label}${d.party ? " — " + d.party.name : ""}`, d.ev?.id ?? null) : undefined,
+      log: (ref) => logDoc(c.id, `أنشأ ${d.label} (Word)`, (ref ? ref + " · " : "") + d.sub),
+    });
   }
 
   return (
@@ -67,9 +55,8 @@ export default function DocsPanel({ c, letters, refs, prefix, office, procRows, 
         {docs.map((d) => (
           <button
             key={d.key}
-            disabled={!!busy}
-            onClick={() => (d.kind === "qsetup" ? onQuestions() : setPick(d))}
-            className={`rounded-xl border p-3 text-right transition hover:border-brand ${d.stub || d.kind === "qsetup" ? "border-dashed border-line opacity-70" : "border-line"} ${busy === d.key ? "animate-pulse" : ""}`}
+            onClick={() => open(d)}
+            className={`rounded-xl border p-3 text-right transition hover:border-brand ${d.stub || d.kind === "qsetup" ? "border-dashed border-line opacity-70" : "border-line"}`}
           >
             <div className="text-sm font-semibold">{d.label}</div>
             <div className="text-xs text-muted">{d.sub}</div>
@@ -77,44 +64,28 @@ export default function DocsPanel({ c, letters, refs, prefix, office, procRows, 
           </button>
         ))}
       </div>
-      {err && <p className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">{err}</p>}
-
-      {pick && (
-        <Modal title={pick.label} onClose={() => setPick(null)} width="max-w-md">
-          <p className="mb-2 text-sm text-muted">{caseRef(c)} · {pick.sub}</p>
-          <p className="mb-4 text-sm">
-            {pick.ref ? (
-              <>صدر لهذا المستند الرقم <b>{showRef(refText(pick.ref, prefix))}</b>.</>
-            ) : (
-              "لم يصدر رقم مرجعي لهذا المستند بعد."
-            )}
-          </p>
-          <div className="flex flex-col gap-2">
-            {pick.ref && (
-              <button onClick={() => choose(pick, "use")} className="rounded-lg bg-ink hover:bg-ink-hover px-4 py-2 font-semibold text-white">
-                إنشاء بالرقم {showRef(refText(pick.ref, prefix))}
-              </button>
-            )}
-            {canWrite && pick.category && (
-              <button onClick={() => choose(pick, "issue")} className={`rounded-lg px-4 py-2 font-semibold ${pick.ref ? "border border-line" : "bg-ink hover:bg-ink-hover text-white"}`}>
-                {pick.ref ? "إصدار رقم جديد ثم إنشاء" : "إصدار رقم مرجعي ثم إنشاء"}
-              </button>
-            )}
-            <button onClick={() => choose(pick, "none")} className="rounded-lg border border-line px-4 py-2">
-              إنشاء بدون رقم
-            </button>
-          </div>
-        </Modal>
-      )}
       {letter && (
-        <LetterModal c={c} k={letter.k} withRef={letter.withRef} office={office} letters={letters} procRows={procRows} nums={nums} onClose={() => setLetter(null)} />
+        <LetterModal
+          c={c}
+          k={letter}
+          office={office}
+          onClose={() => setLetter(null)}
+          onNext={(j) => {
+            setLetter(null);
+            setJob({ ...j, issue: canWrite ? j.issue : undefined });
+          }}
+          letters={letters}
+          procRows={procRows}
+          nums={nums}
+        />
       )}
+      {job && <DocEditor job={job} onClose={() => setJob(null)} />}
     </section>
   );
 }
 
 // 05 / 06 / 07: the details the court letter needs; the wording is the platform's standard form
-function LetterModal({ c, k, withRef, office, letters, procRows, nums, onClose }: { c: Case; k: LetterKey; withRef: boolean; office: OfficeInfo; letters: QLetter[]; procRows: ProcRow[]; nums?: Map<string, number>; onClose: () => void }) {
+function LetterModal({ c, k, office, letters, procRows, nums, onClose, onNext }: { c: Case; k: LetterKey; office: OfficeInfo; letters: QLetter[]; procRows: ProcRow[]; nums?: Map<string, number>; onClose: () => void; onNext: (j: EditorJob) => void }) {
   const L = LETTERS[k];
   const kind = k === "deposit" ? "deposit" : k === "both" ? "both" : "postpone";
   const hearings = c.events.filter((e) => e.type === "جلسة").map((e) => e.date).sort();
@@ -122,31 +93,26 @@ function LetterModal({ c, k, withRef, office, letters, procRows, nums, onClose }
   const needH = kind !== "deposit", needA = kind !== "postpone";
   const cur = currencyOf(office.country);
   const [o, setO] = useState({ date: todayStr(), hearing: nextH, period: "", amount: "", payer: sideLabel(c, 1), reason: "", reasonDep: "", reasons: "" });
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState("");
   const set = (k2: keyof typeof o, v: string) => setO({ ...o, [k2]: v });
-  async function create() {
-    setBusy(true);
-    setErr("");
-    try {
-      let ref = "";
-      if (withRef) {
-        const r = await issueRef(c.id, L.cat, L.label, null);
-        if (r?.ok) ref = r.ref!;
-      }
-      const f = courtForm(kind, c, office, ref, { ...o, reasons: o.reasons.split("\n").map((x) => x.trim()).filter(Boolean) }, letters, procRows, nums);
-      saveBlob(safeName(`${L.label} ${c.case_no ?? ""} ${o.date}`) + ".docx", await makeForm(f, srcOf(c) || null, office.country));
-      await logDoc(c.id, `أنشأ ${L.label} (Word)`, ref || fmtD(o.date));
-      onClose();
-    } catch (e) {
-      setErr((e as Error).message);
-      setBusy(false);
-    }
+  function next() {
+    const details = { ...o, reasons: o.reasons.split("\n").map((x) => x.trim()).filter(Boolean) };
+    onNext({
+      title: L.label,
+      sub: `${caseRef(c)} · ${c.authority || "المحكمة"}`,
+      fileName: `${L.label} ${c.case_no ?? ""} ${o.date}`,
+      kind,
+      src: srcOf(c) || null,
+      country: office.country,
+      build: (ref) => courtForm(kind, c, office, ref, details, letters, procRows, nums),
+      refLabel: L.cat,
+      issue: () => issueRef(c.id, L.cat, L.label, null),
+      log: (ref) => logDoc(c.id, `أنشأ ${L.label} (Word)`, ref || fmtD(o.date)),
+    });
   }
   return (
     <Modal title={L.label} onClose={onClose} width="max-w-2xl">
       <p className="mb-3 text-sm text-muted">
-        موجَّه إلى {c.authority || "المحكمة"}{c.circuit ? " — " + c.circuit : ""}. اكتب التفاصيل، وتُدرج في النموذج القياسي، ويمكنك تعديل الملف في Word بعد تنزيله.
+        موجَّه إلى {c.authority || "المحكمة"}{c.circuit ? " — " + c.circuit : ""}. اكتب التفاصيل، ثم تعاين الكتاب وتعدّل أي فقرة فيه قبل تنزيله.
       </p>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block text-sm">
@@ -199,10 +165,8 @@ function LetterModal({ c, k, withRef, office, letters, procRows, nums, onClose }
           </label>
         )}
       </div>
-      {withRef && <p className="mt-2 text-xs text-muted">سيصدر رقم مرجعي جديد ({L.cat}) عند الإنشاء.</p>}
-      {err && <p className="mt-2 text-sm text-red-700">{err}</p>}
-      <button disabled={busy} onClick={create} className="mt-4 rounded-lg bg-ink px-6 py-2 font-semibold text-white hover:bg-ink-hover disabled:opacity-60">
-        {busy ? "جارٍ الإنشاء…" : "إنشاء الكتاب (Word)"}
+      <button onClick={next} className="mt-4 rounded-lg bg-ink px-6 py-2 font-semibold text-white hover:bg-ink-hover">
+        معاينة وتعديل ←
       </button>
     </Modal>
   );

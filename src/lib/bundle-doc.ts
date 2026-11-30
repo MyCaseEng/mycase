@@ -1,6 +1,8 @@
 // Builds the short bundle in Word: the standard form, its {{TABLE}} replaced by the index and its picture by the QR code.
-import { fillTemplateEx, bufToB64, xmlEsc } from "@/lib/docx";
-import { accentSwap, common } from "@/lib/forms";
+import { xmlEsc } from "@/lib/docx";
+import { common } from "@/lib/forms";
+import { caseRef } from "@/lib/format";
+import type { EditorJob } from "@/app/(app)/cases/doc-editor";
 import type { OfficeInfo } from "@/lib/docs";
 import type { Case } from "@/lib/cases";
 import { qrPng } from "@/lib/qr";
@@ -32,13 +34,19 @@ export function bundleTable(c: Case, items: BundleItem[]) {
   return x + "</w:tbl>";
 }
 
-export async function bundleDocx(c: Case, office: OfficeInfo, items: BundleItem[], link: string) {
-  const res = await fetch("/forms/bundle.docx");
-  if (!res.ok) throw new Error("تعذّر تحميل نموذج الحافظة، أعد المحاولة.");
+// The short bundle as a job for the preview/editor: the index table and the QR code are fixed, the rest editable.
+export function bundleJob(c: Case, office: OfficeInfo, items: BundleItem[], link: string, log: () => Promise<unknown>): EditorJob {
   const url = link.trim();
-  return fillTemplateEx(
-    bufToB64(await res.arrayBuffer()),
-    { ...common(c, office), LINK: url || "……………………………………" },
-    { raw: { TABLE: bundleTable(c, items) }, png: url ? await qrPng(url, 10) : undefined, swap: accentSwap(office.country) }
-  );
+  return {
+    title: "الحافظة المختصرة",
+    sub: caseRef(c),
+    fileName: `حافظة المستندات - ${caseRef(c) || "دعوى"}`,
+    kind: "bundle",
+    src: null,
+    country: office.country,
+    standardOnly: true,
+    build: () => ({ vars: { ...common(c, office), LINK: url || "……………………………………" }, lists: {} }),
+    log,
+    extra: async () => ({ raw: { TABLE: bundleTable(c, items) }, png: url ? await qrPng(url, 10) : undefined }),
+  };
 }
