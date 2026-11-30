@@ -70,7 +70,8 @@ const dateRef = () => [
 ];
 
 // «الخبير الهندسي / فلان بن فلان» — built by the platform from the office's expertise and the expert's name
-const signLines = () => [para("{{SIGN}}", { left: true, bold: true, after: 40 }), para("التوقيع: " + DOTS, { left: true })];
+// the expert signs under his name; no separate "signature: ……" line
+const signLines = () => [para("{{SIGN}}", { left: true, bold: true, after: 40 })];
 const signature = () => [para("وتفضلوا بقبول فائق الاحترام،", { before: 240, after: 360 }), ...signLines()];
 const partiesBlock = () => [para("{{P1}}", { center: true, bold: true, after: 40 }), para("ضد", { center: true, after: 40 }), para("{{P2}}", { center: true, bold: true })];
 
@@ -132,7 +133,7 @@ function signBoth() {
         new TableRow({
           cantSplit: true,
           children: [
-            cell([para("{{SIGN}}", { bold: true, after: 60 }), para("التوقيع: " + DOTS, { after: 0 })]),
+            cell([para("{{SIGN}}", { bold: true, after: 60 })]),
             cell([para("توقيع الحاضرين", { bold: true, left: true, after: 60 }), ...[1, 2, 3].map(() => para(DOTS + "………", { left: true, after: 120 }))]),
           ],
         }),
