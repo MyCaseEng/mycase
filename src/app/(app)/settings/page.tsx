@@ -12,14 +12,7 @@ import { countryName, flagUrl, validCountry } from "@/lib/countries";
 import { SpecialtyIcon, specialtyOf } from "@/lib/specialties";
 import Link from "next/link";
 import TeamTab from "./team-tab";
-
-const TABS = [
-  ["office", "بيانات المكتب"],
-  ["team", "فريق العمل"],
-  ["refs", "الأرقام المرجعية والأسئلة"],
-  ["templates", "قوالب Word"],
-] as const;
-type Tab = (typeof TABS)[number][0];
+import { SETTINGS_TABS as TABS, settingsHref, type SettingsTab as Tab } from "@/lib/settings-tabs";
 
 async function saveOffice(_: unknown, form: FormData): Promise<{ ok: boolean; text: string }> {
   "use server";
@@ -81,13 +74,13 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
   const st = await getSettings(ctx.officeId);
   const tpls = Object.entries(Object.keys(st.qTemplates).length ? st.qTemplates : QTPL_DEFAULT);
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="mx-auto max-w-4xl space-y-6">
       <h1 className="text-2xl font-bold">الإعدادات</h1>
       <nav className="flex flex-wrap gap-1 border-b border-line">
         {TABS.map(([k, label]) => (
           <Link
             key={k}
-            href={k === "office" ? "/settings" : `/settings?tab=${k}`}
+            href={settingsHref(k)}
             className={`-mb-px border-b-2 px-3 py-2 text-sm ${tab === k ? "border-brand font-semibold text-brand" : "border-transparent text-muted hover:text-ink"}`}
           >
             {label}

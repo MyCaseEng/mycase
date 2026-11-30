@@ -1,6 +1,8 @@
 "use client";
+import { useEffect, useRef, useState } from "react";
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
+import { SETTINGS_TABS, settingsHref } from "@/lib/settings-tabs";
 
 // Icons are the same line icons as the first platform.
 const ICON: Record<string, React.ReactNode> = {
@@ -39,7 +41,7 @@ export default function Nav({ onNavigate, horizontal, owner }: { onNavigate?: ()
     <nav className={horizontal ? "flex flex-nowrap items-stretch" : "flex flex-col gap-1"}>
       {items.map((it) => {
         const active = it.href === "/" ? path === "/" : path.startsWith(it.href);
-        return (
+        const link = (
           <Link
             key={it.href}
             href={it.href}
@@ -70,7 +72,65 @@ export default function Nav({ onNavigate, horizontal, owner }: { onNavigate?: ()
             <Pending />
           </Link>
         );
+        if (it.href !== "/settings") return link;
+        // the settings: its sections in a small menu (top bar), or listed under it (side menu)
+        return horizontal ? (
+          <SettingsMenu key={it.href} active={active}>{link}</SettingsMenu>
+        ) : (
+          <div key={it.href}>
+            {link}
+            <div className="ms-9 mt-0.5 flex flex-col border-s border-line">
+              {SETTINGS_TABS.map(([k, label]) => (
+                <Link key={k} href={settingsHref(k)} onClick={onNavigate} className="px-3 py-1.5 text-sm text-muted hover:text-brand">
+                  {label}
+                </Link>
+              ))}
+            </div>
+          </div>
+        );
       })}
     </nav>
+  );
+}
+
+// «الإعدادات ▾»: the word opens the page; the arrow opens the list of its sections
+function SettingsMenu({ children, active }: { children: React.ReactNode; active: boolean }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => {
+      if (!box.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [open]);
+  return (
+    <div ref={box} className="relative flex items-stretch">
+      {children}
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-label="أقسام الإعدادات"
+        aria-expanded={open}
+        className={`-ms-1 border-b-2 px-1 text-xs transition-colors ${active ? "border-brand text-brand" : "border-transparent text-muted hover:text-foreground"}`}
+      >
+        <span className={`inline-block transition-transform ${open ? "rotate-180" : ""}`}>▾</span>
+      </button>
+      {open && (
+        <div className="absolute start-0 top-full z-40 mt-1 w-60 overflow-hidden rounded-xl border border-line bg-white py-1 shadow-lg">
+          {SETTINGS_TABS.map(([k, label]) => (
+            <Link key={k} href={settingsHref(k)} onClick={() => setOpen(false)} className="block px-4 py-2 text-sm hover:bg-background hover:text-brand">
+              {label}
+            </Link>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
