@@ -97,7 +97,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
         </label>
         <label className="block">
           <span className="text-sm text-muted">اسم الخبير (للتوقيع في الخطابات والتقارير)</span>
-          <input name="expert" defaultValue={office?.expert_name ?? ""} disabled={!isAdmin} className="mt-1 w-full rounded-lg border border-line px-3 py-2 disabled:bg-background" />
+          <input name="expert" defaultValue={office?.expert_name ?? ""} disabled={!isAdmin} placeholder="إن تُرك فارغاً يوقَّع باسم مدير المكتب" className="mt-1 w-full rounded-lg border border-line px-3 py-2 disabled:bg-background" />
         </label>
         <div className="grid gap-3 sm:grid-cols-3">
           <label className="block">

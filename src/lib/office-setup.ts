@@ -17,7 +17,7 @@ export function readFields(v: Record<string, unknown> | null | undefined): Offic
 
 export async function makeOffice(supabase: SupabaseClient, f: OfficeFields, opts: { more?: boolean } = {}): Promise<SetupRes> {
   if (!f.name) return { ok: false, text: "اكتب اسم المكتب." };
-  if (!f.display) return { ok: false, text: "اكتب اسمك كما يظهر للفريق." };
+  if (!f.display) return { ok: false, text: "اكتب اسم الخبير." };
   const { data: cl } = await supabase.auth.getClaims();
   const uid = cl?.claims?.sub as string | undefined;
   if (!uid) return { ok: false, text: "انتهت الجلسة. سجّل الدخول من جديد." };
@@ -33,7 +33,7 @@ export async function makeOffice(supabase: SupabaseClient, f: OfficeFields, opts
   await supabase.rpc("accept_terms", { p_version: TERMS_VERSION });
   const { error: ue } = await supabase
     .from("offices")
-    .update({ country: validCountry(f.country), specialty: validSpecialty(f.specialty), expert_reg: f.reg || null })
+    .update({ country: validCountry(f.country), specialty: validSpecialty(f.specialty), expert_reg: f.reg || null, expert_name: f.display })
     .eq("id", officeId);
   await createSampleCase(supabase, officeId as string, uid);
   // make sure the account really sees its office before sending it in

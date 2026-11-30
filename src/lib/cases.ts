@@ -233,9 +233,15 @@ export async function getOfficeInfo(officeId: string) {
   const supabase = await createClient();
   const { data } = await supabase.from("offices").select("*").eq("id", officeId).single();
   const v = (k: string) => ((data as Record<string, unknown> | null)?.[k] as string | null | undefined) ?? "";
+  // the expert's name signs every document: if it was never entered, the office manager's name is used
+  let expertName = v("expert_name").trim();
+  if (!expertName) {
+    const { data: admin } = await supabase.from("members").select("display_name").eq("office_id", officeId).eq("role", "admin").order("created_at").limit(1).maybeSingle();
+    expertName = admin?.display_name?.trim() ?? "";
+  }
   return {
     name: v("name"),
-    expertName: v("expert_name"),
+    expertName,
     address: v("address"),
     country: v("country") || "QA",
     specialty: v("specialty") || "eng",

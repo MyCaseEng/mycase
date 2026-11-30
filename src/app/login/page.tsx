@@ -66,7 +66,7 @@ export default function LoginPage() {
         // the office details travel with the account; the first visit creates the office from them
         const f = new FormData(e.currentTarget as HTMLFormElement);
         const office = Object.fromEntries(["name", "country", "specialty", "reg", "display"].map((k) => [k, String(f.get(k) ?? "").trim()]));
-        if (!office.name || !office.display) throw new Error("اكتب اسم المكتب واسمك كما يظهر للفريق.");
+        if (!office.name || !office.display) throw new Error("اكتب اسم المكتب واسم الخبير.");
         const { data, error } = await supabase.auth.signUp({
           email: email.toLowerCase(),
           password,

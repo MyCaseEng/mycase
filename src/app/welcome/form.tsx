@@ -34,7 +34,11 @@ export function OfficeFields({ v }: { v?: Partial<Record<string, string>> }) {
         <input name="reg" dir="ltr" maxLength={40} defaultValue={v?.reg} placeholder="كما في شهادة القيد لدى الجهة المختصة" className={`mt-1 text-right text-foreground ${field}`} />
         <span className="mt-1 block text-xs">يُطبع في ترويسة النماذج، ويدخل في الرقم المرجعي لمستنداتك. يمكن تعديله لاحقاً من الإعدادات.</span>
       </label>
-      <input name="display" required defaultValue={v?.display} placeholder="اسمك كما يظهر للفريق" className={field} />
+      <label className="block text-sm text-muted">
+        اسم الخبير
+        <input name="display" required defaultValue={v?.display} placeholder="مثل: م. سالم عبد الله" className={`mt-1 text-foreground ${field}`} />
+        <span className="mt-1 block text-xs">يُكتب تلقائياً في توقيع كل الخطابات والمحاضر والتقارير، ويظهر للفريق. يمكن تعديله لاحقاً من الإعدادات.</span>
+      </label>
     </>
   );
 }
