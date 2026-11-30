@@ -253,14 +253,15 @@ export const GUIDE: GuideTask[] = [
       "التاريخ.",
       "الوقت.",
       "المكان، مثل: مقر المكتب، أو موقع المشروع.",
+      "رابط الموقع الجغرافي: الصق رابط خرائط Google (أو رابط Zoom للاجتماع عن بُعد)، فيصل للأطراف في بريد الدعوة، ويظهر في جدول المواعيد زرًا يفتح الخريطة.",
       "ملاحظة اختيارية.",
       "«حفظ».",
     ],
     notes: ["بعد الحفظ: «✉ إيميل» يجهّز دعوة الأطراف، ومحضر الموعد يُولَّد من «مستندات ونماذج الخبير»."],
     shot: {
       path: C1, clip: DIALOG, maxH: 900, click: ['button:has-text("+ موعد")'],
-      fill: [["input[name=date]", "2026-12-08"], ["input[name=time]", "10:00"], ["input[name=place]", "موقع المشروع - لوسيل"]],
-      marks: ["select[name=type]", "select[name=invited]", "input[name=date]", "input[name=time]", "input[name=place]", "input[name=note]", `${DIALOG} button:has-text("حفظ")`],
+      fill: [["input[name=date]", "2026-12-08"], ["input[name=time]", "10:00"], ["input[name=place]", "موقع المشروع - لوسيل"], ["input[name=map_url]", "https://maps.app.goo.gl/AbCd1234"]],
+      marks: ["select[name=type]", "select[name=invited]", "input[name=date]", "input[name=time]", "input[name=place]", "input[name=map_url]", "input[name=note]", `${DIALOG} button:has-text("حفظ")`],
     },
   },
   {

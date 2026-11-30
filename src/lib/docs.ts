@@ -291,15 +291,17 @@ export const fillTpl = (t: string, v: Record<string, string>) =>
   t.replace(/\{([^{}]+)\}/g, (m, k) => (v[k] != null ? v[k] : m)).replace(/\n{3,}/g, "\n\n").trim();
 const isUrl = (s: string) => /^https?:\/\//i.test(s.trim());
 export function evMailVars(c: Case, e: Ev, office: OfficeInfo, addressees: Party[], toLawyer: (p: Party) => boolean) {
-  const place = (e.place ?? "").trim();
-  const online = /zoom|teams|meet\.google|أونلاين|عن بعد|عن بُعد/i.test(place);
-  const where = !place
-    ? "—"
-    : place === OFFICE_PLACE
-      ? office.address ? `مقر مكتبنا الكائن في ${office.address}` : "مقر مكتبنا"
-      : isUrl(place)
+  const raw = (e.place ?? "").trim();
+  const link = (e.map_url ?? "").trim() || (isUrl(raw) ? raw : "");
+  const place = isUrl(raw) ? "" : raw;
+  const online = /zoom|teams|meet\.google|أونلاين|عن بعد|عن بُعد/i.test(place + " " + link);
+  const where = place === OFFICE_PLACE
+    ? office.address ? `مقر مكتبنا الكائن في ${office.address}` : "مقر مكتبنا"
+    : place
+      ? place
+      : link
         ? online ? "عن بُعد عبر الرابط أدناه" : "الموقع المحدد في الرابط أدناه"
-        : place;
+        : "—";
   const greet = addressees.map((p) => {
     const a = partyAddr(p, toLawyer(p));
     return `${a.title} / ${a.name} ${a.honor}${a.agent ? `\n${a.agent}` : ""}`;
@@ -313,7 +315,7 @@ export function evMailVars(c: Case, e: Ev, office: OfficeInfo, addressees: Party
     التاريخ: fmtD(e.date),
     الساعة: e.time ? arTime(e.time) : "—",
     المكان: where,
-    رابط_الموقع: isUrl(place) ? (online ? "رابط الاجتماع: " : "رابط الموقع على الخريطة: ") + place : "",
+    رابط_الموقع: link ? (online ? "رابط الاجتماع: " : "رابط الموقع على الخريطة: ") + link : "",
     ملاحظة: e.note ? `ملاحظة: ${e.note}` : "",
     اسم_الخبير: signLine(office.specialty, office.expertName),
   };

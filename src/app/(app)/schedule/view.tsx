@@ -10,6 +10,7 @@ export type Item = {
   date: string;
   time: string;
   place: string;
+  mapUrl?: string;
   note: string;
   caseNo: string;
   parties: string;
@@ -90,6 +91,11 @@ export default function ScheduleView({ items }: { items: Item[] }) {
                 <span className="text-muted">
                   {i.type === "جلسة" ? i.note : i.invited}
                   {i.place && <span className="block">{i.place}</span>}
+                  {i.mapUrl && (
+                    <a href={i.mapUrl} target="_blank" rel="noopener noreferrer" onClick={(ev) => ev.stopPropagation()} className="block text-brand hover:underline">
+                      📍 {/zoom|teams|meet\.google/i.test(i.mapUrl) ? "رابط الاجتماع" : "الموقع على الخريطة"}
+                    </a>
+                  )}
                 </span>
               </li>
             ))}

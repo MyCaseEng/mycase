@@ -21,6 +21,7 @@ export type Ev = {
   date: string;
   time: string | null;
   place: string | null;
+  map_url?: string | null;
   invited: string;
   note: string | null;
   created_at?: string;

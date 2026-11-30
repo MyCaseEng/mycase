@@ -124,14 +124,27 @@ export async function saveEvent(caseId: string, eventId: string | null, _: Res, 
     date: s(f, "date"),
     time: s(f, "time"),
     place: s(f, "place"),
+    map_url: s(f, "map_url"),
     invited: s(f, "invited") ?? "all",
     note: s(f, "note"),
   };
   if (!row.date) return { ok: false, text: "اختر التاريخ." };
-  const q = eventId
-    ? supabase.from("events").update(row).eq("id", eventId).eq("office_id", ctx.officeId)
-    : supabase.from("events").insert({ ...row, case_id: caseId, office_id: ctx.officeId });
-  const { error } = await q;
+  // a link typed in the place box belongs in the location link
+  if (row.place && /^https?:\/\//i.test(row.place) && !row.map_url) {
+    row.map_url = row.place;
+    row.place = null;
+  }
+  if (row.map_url && !/^https?:\/\//i.test(row.map_url)) return { ok: false, text: "رابط الموقع يجب أن يبدأ بـ https://" };
+  const write = (r: Partial<typeof row>) =>
+    eventId
+      ? supabase.from("events").update(r).eq("id", eventId).eq("office_id", ctx.officeId)
+      : supabase.from("events").insert({ ...r, case_id: caseId, office_id: ctx.officeId });
+  let { error } = await write(row);
+  // until the database update (0027) is run, save without the link, keeping it in the place box
+  if (error && /map_url/.test(error.message)) {
+    const { map_url, ...rest } = row;
+    ({ error } = await write({ ...rest, place: [rest.place, map_url].filter(Boolean).join(" ") || null }));
+  }
   if (error) return err(error);
   await log(eventId ? `تعديل ${row.type}` : `إضافة ${row.type}`, caseId, null, { date: row.date });
   revalidatePath(`/cases/${caseId}`);

@@ -382,7 +382,14 @@ function EventsPanel({ c, canWrite, office }: { c: Case; canWrite: boolean; offi
                     {fmtD(e.date)} <span className="text-xs text-muted">({inDays(e.date)})</span>
                   </td>
                   <td className="py-2" dir="ltr">{e.time?.slice(0, 5) ?? "—"}</td>
-                  <td className="py-2">{e.place ?? "—"}</td>
+                  <td className="py-2">
+                    {e.place ?? (e.map_url ? "" : "—")}
+                    {e.map_url && (
+                      <a href={e.map_url} target="_blank" rel="noopener noreferrer" className="ms-2 whitespace-nowrap text-xs text-brand hover:underline">
+                        📍 {/zoom|teams|meet\.google/i.test(e.map_url) ? "رابط الاجتماع" : "الموقع على الخريطة"}
+                      </a>
+                    )}
+                  </td>
                   <td className="py-2">{who(e.invited)}</td>
                   <td className="whitespace-nowrap py-2 text-left">
                     <button onClick={() => setMail(e)} title="إيميل الموعد للأطراف" className="me-3 rounded-md border border-line px-2 py-0.5 text-xs hover:border-brand">
@@ -442,11 +449,14 @@ function EventModal({ c, e, onClose }: { c: Case; e: Ev | null; onClose: () => v
         <Field label="الوقت">
           <input type="time" name="time" defaultValue={e?.time?.slice(0, 5) ?? ""} className={inputCls} />
         </Field>
-        <Field label="المكان (اكتبه، أو اختر «مقر مكتب الخبير»، أو الصق رابط الخريطة أو رابط Zoom)" wide>
-          <input name="place" list="ev-places" defaultValue={e?.place ?? ""} className={inputCls} />
+        <Field label="المكان (اكتبه، أو اختر «مقر مكتب الخبير»)" wide>
+          <input name="place" list="ev-places" defaultValue={e?.place ?? ""} placeholder="مثل: موقع المشروع - لوسيل" className={inputCls} />
           <datalist id="ev-places">
             <option value={OFFICE_PLACE} />
           </datalist>
+        </Field>
+        <Field label="رابط الموقع الجغرافي (اختياري): الصق رابط خرائط Google، أو رابط Zoom للاجتماع عن بُعد" wide>
+          <input name="map_url" dir="ltr" defaultValue={e?.map_url ?? ""} placeholder="https://maps.app.goo.gl/…" className={inputCls} />
         </Field>
         <Field label="ملاحظة" wide>
           <input name="note" defaultValue={e?.note ?? ""} className={inputCls} />

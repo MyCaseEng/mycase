@@ -55,8 +55,11 @@ const toParty = (p: Party, lawyer: boolean) => {
   return { TO_LINE: `${a.title} / ${a.name} ${a.honor}`, TO_SUB: a.agent || `${normRole(p.role)} في الدعوى` };
 };
 const where = (e: Ev | undefined, office: OfficeInfo) => {
-  const p = (e?.place ?? "").trim();
+  const raw = (e?.place ?? "").trim();
+  const link = (e?.map_url ?? "").trim();
+  const p = raw || link;
   if (!p) return D;
+  if (raw && !/^https?:\/\//i.test(raw) && raw !== OFFICE_PLACE) return raw;
   if (p === OFFICE_PLACE) return office.address ? `مقر مكتب الخبير الكائن في ${office.address}` : "مقر مكتب الخبير";
   if (/zoom|teams|meet\.google|أونلاين|عن بعد|عن بُعد/i.test(p)) return "اجتماع عن بُعد";
   if (/^https?:\/\//i.test(p)) return "الموقع المحدد في رابط الخريطة المرسل للأطراف";

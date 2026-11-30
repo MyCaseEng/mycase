@@ -19,6 +19,7 @@ export default async function SchedulePage() {
         date: e.date,
         time: e.time?.slice(0, 5) ?? "",
         place: e.place ?? "",
+        mapUrl: e.map_url ?? "",
         note: e.note ?? "",
         caseNo: c.case_no ? `${normCaseNo(c.case_no)} ${c.case_type ?? ""}`.trim() : "بدون رقم بعد",
         parties: [p1?.name, p2?.name].filter(Boolean).join(" ضد "),
