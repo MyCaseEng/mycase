@@ -28,7 +28,7 @@ const ITEMS = [
   { href: "/schedule", label: "جدول المواعيد" },
   { href: "/refs", label: "سجل الأرقام المرجعية" },
   { href: "/procedures", label: "إجراءات المأمورية" },
-  { href: "/team", label: "الفريق والحِمل" },
+  { href: "/team", label: "فريق العمل" },
   { href: "/activity", label: "سجل النشاط" },
   { href: "/settings", label: "الإعدادات" },
   { href: "/help", label: "دليل المستخدم" },

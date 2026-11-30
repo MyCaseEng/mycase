@@ -18,7 +18,7 @@ export default async function TeamPage() {
 
   return (
     <div className="max-w-3xl space-y-6">
-      <h1 className="text-2xl font-bold">الفريق والحِمل</h1>
+      <h1 className="text-2xl font-bold">فريق العمل</h1>
 
       <section className="rounded-xl border border-line bg-white">
         <h2 className="border-b border-line px-5 py-3 font-semibold">أعضاء المكتب</h2>
@@ -45,7 +45,7 @@ export default async function TeamPage() {
             </li>
           ))}
         </ul>
-        <p className="px-5 pb-4 text-xs text-muted">حِمل كل عضو من الدعاوى يظهر هنا بعد بناء الدعاوى في الخطوة 4.</p>
+        <p className="px-5 pb-4 text-xs text-muted">عدد دعاوى كل عضو يظهر هنا حين يُحدَّد فريق كل دعوى.</p>
       </section>
 
       {isAdmin && (
