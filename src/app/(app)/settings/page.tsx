@@ -10,6 +10,16 @@ import RefPatternField from "./ref-pattern";
 import SaveForm from "@/components/save-form";
 import { countryName, flagUrl, validCountry } from "@/lib/countries";
 import { SpecialtyIcon, specialtyOf } from "@/lib/specialties";
+import Link from "next/link";
+import TeamTab from "./team-tab";
+
+const TABS = [
+  ["office", "بيانات المكتب"],
+  ["team", "فريق العمل"],
+  ["refs", "الأرقام المرجعية والأسئلة"],
+  ["templates", "قوالب Word"],
+] as const;
+type Tab = (typeof TABS)[number][0];
 
 async function saveOffice(_: unknown, form: FormData): Promise<{ ok: boolean; text: string }> {
   "use server";
@@ -60,7 +70,9 @@ async function saveWork(_: unknown, form: FormData): Promise<{ ok: boolean; text
   return { ok: true, text: "تم الحفظ" };
 }
 
-export default async function SettingsPage() {
+export default async function SettingsPage({ searchParams }: PageProps<"/settings">) {
+  const q = (await searchParams).tab;
+  const tab: Tab = TABS.some(([k]) => k === q) ? (q as Tab) : "office";
   const ctx = await getCtx();
   const supabase = await createClient();
   const { data: office } = await supabase.from("offices").select("*").eq("id", ctx.officeId).single();
@@ -69,8 +81,21 @@ export default async function SettingsPage() {
   const st = await getSettings(ctx.officeId);
   const tpls = Object.entries(Object.keys(st.qTemplates).length ? st.qTemplates : QTPL_DEFAULT);
   return (
-    <div className="max-w-2xl space-y-6">
+    <div className="max-w-3xl space-y-6">
       <h1 className="text-2xl font-bold">الإعدادات</h1>
+      <nav className="flex flex-wrap gap-1 border-b border-line">
+        {TABS.map(([k, label]) => (
+          <Link
+            key={k}
+            href={k === "office" ? "/settings" : `/settings?tab=${k}`}
+            className={`-mb-px border-b-2 px-3 py-2 text-sm ${tab === k ? "border-brand font-semibold text-brand" : "border-transparent text-muted hover:text-ink"}`}
+          >
+            {label}
+          </Link>
+        ))}
+      </nav>
+      {tab === "team" && <TeamTab />}
+      {tab === "office" && (
       <SaveForm action={saveOffice} canSave={isAdmin} className="space-y-4 rounded-xl border border-line bg-white p-5">
         <h2 className="font-semibold">بيانات المكتب</h2>
         <label className="block">
@@ -118,6 +143,8 @@ export default async function SettingsPage() {
         </label>
         {!isAdmin && <p className="text-sm text-muted">يعدّل هذه البيانات مدير المكتب.</p>}
       </SaveForm>
+      )}
+      {tab === "refs" && (
       <SaveForm action={saveWork} canSave={isAdmin} className="space-y-4 rounded-xl border border-line bg-white p-5">
         <h2 className="font-semibold">الأرقام المرجعية والأسئلة</h2>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -139,6 +166,8 @@ export default async function SettingsPage() {
           ))}
         </div>
       </SaveForm>
+      )}
+      {tab === "templates" && (
       <section className="space-y-3 rounded-xl border border-line bg-white p-5">
         <h2 className="font-semibold">النماذج وقوالب Word</h2>
         <p className="text-sm leading-7 text-muted">
@@ -157,6 +186,7 @@ export default async function SettingsPage() {
           ))}
         </div>
       </section>
+      )}
     </div>
   );
 }

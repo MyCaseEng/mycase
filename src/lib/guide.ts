@@ -62,7 +62,7 @@ export const GUIDE: GuideTask[] = [
   },
   {
     id: "office-data", stage: "start", icon: "building", title: "بيانات المكتب والترويسة", who: "مدير المكتب", href: "/settings", open: "الإعدادات",
-    intro: "من «الإعدادات»، بطاقة «بيانات المكتب». هذه البيانات تُطبع في ترويسة كل الخطابات والمحاضر والتقارير:",
+    intro: "من «الإعدادات»، تبويب «بيانات المكتب». هذه البيانات تُطبع في ترويسة كل الخطابات والمحاضر والتقارير:",
     steps: [
       "اسم المكتب.",
       "اسم الخبير كما يوقّع في الخطابات والتقارير.",
@@ -79,8 +79,8 @@ export const GUIDE: GuideTask[] = [
     },
   },
   {
-    id: "ref-format", stage: "start", icon: "hash", title: "صيغة الرقم المرجعي وقوالب الأسئلة", who: "مدير المكتب", href: "/settings", open: "الإعدادات",
-    intro: "في «الإعدادات»، بطاقة «الأرقام المرجعية والأسئلة»:",
+    id: "ref-format", stage: "start", icon: "hash", title: "صيغة الرقم المرجعي وقوالب الأسئلة", who: "مدير المكتب", href: "/settings?tab=refs", open: "الإعدادات",
+    intro: "في «الإعدادات»، تبويب «الأرقام المرجعية والأسئلة»:",
     steps: [
       "صيغة الرقم المرجعي لصادر مكتبك، ويظهر تحتها مثال بالشكل النهائي.",
       "أزرار الإضافة: رقم القيد، ورمز المستند، والتسلسل، والسنة، ورقم الدعوى. اضغط ما تريد فيُضاف إلى الصيغة.",
@@ -92,26 +92,26 @@ export const GUIDE: GuideTask[] = [
     ],
     notes: ["التسلسل يبدأ من 001 مع كل سنة جديدة، والأرقام الصادرة سابقًا تبقى كما صدرت."],
     shot: {
-      path: "/settings", clip: frm("الأرقام المرجعية والأسئلة"), maxH: 1300,
+      path: "/settings?tab=refs", clip: frm("الأرقام المرجعية والأسئلة"), maxH: 1300,
       marks: ["input[name=refPattern]", 'button:has-text("+ رقم قيد الخبير")', 'button:has-text("الصيغة القياسية")', "input[name=defaultReplyDays]", "input[name=tpl_name] >> nth=0", "textarea[name=tpl_body] >> nth=0", `${frm("الأرقام المرجعية والأسئلة")} button:has-text("حفظ")`],
     },
   },
   {
-    id: "word-templates", stage: "start", icon: "file", title: "قوالب Word الخاصة بمكتبك", who: "مدير المكتب", href: "/settings", open: "الإعدادات",
-    intro: "تستعمل المنصة نماذجها القياسية تلقائيًا. وإن أردت صياغة مكتبك أو ترويسة جهة معيّنة، في «الإعدادات» بطاقة «النماذج وقوالب Word»:",
+    id: "word-templates", stage: "start", icon: "file", title: "قوالب Word الخاصة بمكتبك", who: "مدير المكتب", href: "/settings?tab=templates", open: "الإعدادات",
+    intro: "تستعمل المنصة نماذجها القياسية تلقائيًا. وإن أردت صياغة مكتبك أو ترويسة جهة معيّنة، في «الإعدادات» تبويب «قوالب Word»:",
     steps: [
       "«تنزيل للاطلاع»: النموذج القياسي، لترى خاناته قبل أن تعدّ قالبك.",
       "«رفع قالب خاص بالمكتب»: ملف Word يحلّ محل النموذج القياسي في كل دعاوى مكتبك.",
       "قالب بترويسة جهة تكليف (مثل جمعية المهندسين): يُستعمل تلقائيًا لدعاوى تلك الجهة فقط.",
     ],
     shot: {
-      path: "/settings", clip: sec("النماذج وقوالب Word"), maxH: 620,
+      path: "/settings?tab=templates", clip: sec("النماذج وقوالب Word"), maxH: 620,
       marks: ['^a:has-text("تنزيل للاطلاع") >> nth=0', '^button:has-text("رفع قالب خاص بالمكتب") >> nth=0', `${sec("النماذج وقوالب Word")} select >> nth=0`],
     },
   },
   {
-    id: "add-member", stage: "start", icon: "user-plus", title: "إضافة عضو إلى الفريق", who: "مدير المكتب", href: "/team", open: "فريق العمل",
-    intro: "مدير المكتب يُنشئ حسابات موظفيه بنفسه، دون حاجة إلى بريد إلكتروني. من «فريق العمل»:",
+    id: "add-member", stage: "start", icon: "user-plus", title: "إضافة عضو إلى الفريق", who: "مدير المكتب", href: "/settings?tab=team", open: "الإعدادات ‹ فريق العمل",
+    intro: "مدير المكتب يُنشئ حسابات موظفيه بنفسه، دون حاجة إلى بريد إلكتروني. من «الإعدادات» ← تبويب «فريق العمل»:",
     steps: [
       "الاسم كما يظهر في الدعاوى والسجلات، مثل: م. أحمد.",
       "اسم الدخول بحروف لاتينية، فيصبح معرّف الدخول مثل ahmed@qat1234.",
@@ -119,14 +119,14 @@ export const GUIDE: GuideTask[] = [
       "«إنشاء الحساب»: تظهر كلمة مرور مؤقتة مرة واحدة؛ سلّمها للموظف، ويغيّرها عند أول دخول.",
     ],
     shot: {
-      path: "/team", clip: sec("إضافة عضو إلى الفريق"), maxH: 520,
+      path: "/settings?tab=team", clip: sec("إضافة عضو إلى الفريق"), maxH: 520,
       fill: [["input[name=display]", "م. خالد السليطي"], ["input[name=user]", "khalid"]],
       marks: ["input[name=display]", "^input[name=user]", "^select[name=role]", '^button:has-text("إنشاء الحساب")'],
     },
   },
   {
-    id: "manage-team", stage: "start", icon: "users", title: "إدارة الفريق والصلاحيات", who: "مدير المكتب", href: "/team", open: "فريق العمل",
-    intro: "في «فريق العمل»، بطاقة «أعضاء المكتب»، بجانب كل عضو:",
+    id: "manage-team", stage: "start", icon: "users", title: "إدارة الفريق والصلاحيات", who: "مدير المكتب", href: "/settings?tab=team", open: "الإعدادات ‹ فريق العمل",
+    intro: "في «الإعدادات» ← تبويب «فريق العمل»، بطاقة «أعضاء المكتب»، بجانب كل عضو:",
     steps: [
       "الصلاحية: غيّرها في أي وقت.",
       "«إيقاف»: يمنع الدخول بالحساب فورًا، وتبقى أعماله وسجلاته كما هي.",
@@ -134,7 +134,7 @@ export const GUIDE: GuideTask[] = [
     ],
     notes: ["لكل دعوى يحدَّد المنسّق والمنفّذ من قسم «الفريق» في صفحتها، فيظهر عدد دعاوى كل موظف."],
     shot: {
-      path: "/team", clip: sec("أعضاء المكتب"), maxH: 600,
+      path: "/settings?tab=team", clip: sec("أعضاء المكتب"), maxH: 600,
       marks: [`${sec("أعضاء المكتب")} select >> nth=0`, '^button:has-text("إيقاف") >> nth=0', '^button:has-text("كلمة مرور جديدة") >> nth=0'],
     },
   },

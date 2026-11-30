@@ -1,6 +1,6 @@
 "use client";
 import { useActionState, useState, useTransition } from "react";
-import { addStaff, resetStaffPassword, cancelInvite, setRole, setActive, type Result, type StaffResult } from "./actions";
+import { addStaff, resetStaffPassword, cancelInvite, setRole, setActive, type Result, type StaffResult } from "./team-actions";
 import Confirm2 from "@/components/confirm2";
 
 const ROLES = [

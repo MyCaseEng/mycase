@@ -34,14 +34,14 @@ export async function invite(_: Result, form: FormData): Promise<Result> {
     .insert({ office_id: ctx.officeId, email, display_name: display, role });
   if (error) return { ok: false, text: msg(error) };
   await log("دعوة عضو", { email, role });
-  revalidatePath("/team");
+  revalidatePath("/settings");
   return { ok: true, text: `دُعي ${display}. يكفي أن ينشئ حساباً بهذا البريد في المنصة.` };
 }
 
 export async function cancelInvite(id: string) {
   const supabase = await createClient();
   await supabase.from("invitations").delete().eq("id", id);
-  revalidatePath("/team");
+  revalidatePath("/settings");
 }
 
 export async function setRole(userId: string, role: string): Promise<Result> {
@@ -50,7 +50,7 @@ export async function setRole(userId: string, role: string): Promise<Result> {
   const { error } = await supabase.from("members").update({ role }).eq("office_id", ctx.officeId).eq("user_id", userId);
   if (error) return { ok: false, text: msg(error) };
   await log("تغيير صلاحية", { userId, role });
-  revalidatePath("/team");
+  revalidatePath("/settings");
   return { ok: true, text: "حُفظت الصلاحية." };
 }
 
@@ -70,7 +70,7 @@ export async function setActive(userId: string, active: boolean): Promise<Result
     if (m?.login) await admin.auth.admin.updateUserById(userId, { ban_duration: active ? "none" : "876000h" });
   }
   await log(active ? "إعادة تفعيل عضو" : "إيقاف عضو", { userId });
-  revalidatePath("/team");
+  revalidatePath("/settings");
   return { ok: true, text: active ? "أُعيد تفعيل العضو." : "أُوقف العضو." };
 }
 
@@ -115,7 +115,7 @@ export async function addStaff(_: StaffResult, form: FormData): Promise<StaffRes
   }
   await admin.from("members").update({ must_change: true }).eq("office_id", ctx.officeId).eq("user_id", made.user.id);
   await log("إضافة عضو", { login, role });
-  revalidatePath("/team");
+  revalidatePath("/settings");
   return { ok: true, text: `أُنشئ حساب ${display}.`, login, password };
 }
 
