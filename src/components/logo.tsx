@@ -37,6 +37,8 @@ export function LogoMark({
 }) {
   const ring = bold ? 6 : 4;
   const line = bold ? 7 : 5;
+  const neck = bold ? 5 : 3.6;
+  const grip = bold ? 11 : 8.5;
   return (
     <svg
       width={size}
@@ -82,12 +84,11 @@ export function LogoMark({
             strokeLinecap="round"
           />
         )}
-        <path
-          d="M80 65L95 80"
-          stroke="currentColor"
-          strokeWidth={line + 1.5}
-          strokeLinecap="round"
-        />
+        {/* Handle: a thin neck, then a thick rectangular grip. */}
+        <g transform="translate(63 48) rotate(45)" fill="currentColor">
+          <rect x="15" y={-neck / 2} width="7" height={neck} />
+          <rect x="22" y={-grip / 2} width="24" height={grip} rx="1.2" />
+        </g>
       </g>
     </svg>
   );
