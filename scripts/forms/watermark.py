@@ -14,8 +14,12 @@ HDR_RELS = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationship
 for f in sys.argv[1:]:
     z = zipfile.ZipFile(f)
     names = z.namelist()
-    if "word/header-wm.xml" in names:
-        print(f, "already has the watermark"); continue
+    if "word/header-wm.xml" in names:  # already there: refresh the picture only
+        tmp = f + ".tmp"
+        with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as o:
+            for it in z.infolist():
+                o.writestr(it, PNG if it.filename == "word/media/caseorder-watermark.png" else z.read(it.filename))
+        z.close(); os.replace(tmp, f); print(f, "watermark refreshed"); continue
     doc = z.read("word/document.xml").decode()
     rels = z.read("word/_rels/document.xml.rels").decode()
     ct = z.read("[Content_Types].xml").decode()
