@@ -14,6 +14,7 @@ import { questionsForm } from "@/lib/forms";
 import { makeForm } from "../form-loader";
 import { caseRef, srcOf } from "@/lib/format";
 import { logDoc, setLetterSendTo } from "../doc-actions";
+import SendNow from "../../send-now";
 
 const panel = "rounded-2xl border border-line bg-white p-5";
 
@@ -240,19 +241,25 @@ function MailModal({ c, l, refText, office, onClose }: { c: Case; l: QLetter; re
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [, start] = useTransition();
+  const recipients = () => [...new Set([...sel, ...extra.split(/[,;،\s]+/).map((x) => x.trim()).filter(Boolean)])];
+  const attachment = async () => {
+    const { blob } = await buildQDoc(c, { ...l, send_to: toLawyer ? "lawyer" : "party" }, refText, office);
+    const name = safeName(`أسئلة الخبير ${normRole(p?.role)} ${c.case_no ?? ""} ${l.letter_date}`) + ".docx";
+    return { name, type: DOCX_MIME, b64: bufToB64(await blob.arrayBuffer()) };
+  };
+  const markDone = () =>
+    start(async () => {
+      await setLetterSendTo(c.id, l.id, toLawyer ? "lawyer" : "party");
+      if (!l.sent_at) await markSent(c.id, l.id, true);
+    });
   async function download() {
-    const to = [...new Set([...sel, ...extra.split(/[,;،\s]+/).map((x) => x.trim()).filter(Boolean)])];
+    const to = recipients();
     if (!to.length) return setErr("اختر مرسلاً إليه واحداً على الأقل.");
     setBusy(true);
     try {
-      const { blob } = await buildQDoc(c, { ...l, send_to: toLawyer ? "lawyer" : "party" }, refText, office);
-      const name = safeName(`أسئلة الخبير ${normRole(p?.role)} ${c.case_no ?? ""} ${l.letter_date}`) + ".docx";
-      const eml = buildEml(to, cc, subject, body, [{ name, type: DOCX_MIME, b64: bufToB64(await blob.arrayBuffer()) }]);
+      const eml = buildEml(to, cc, subject, body, [await attachment()]);
       saveBlob(safeName(`إيميل ${subject}`).slice(0, 80) + ".eml", new Blob([eml], { type: "message/rfc822" }));
-      start(async () => {
-        await setLetterSendTo(c.id, l.id, toLawyer ? "lawyer" : "party");
-        if (!l.sent_at) await markSent(c.id, l.id, true);
-      });
+      markDone();
       onClose();
     } catch (e) {
       setErr((e as Error).message);
@@ -261,7 +268,7 @@ function MailModal({ c, l, refText, office, onClose }: { c: Case; l: QLetter; re
   }
   return (
     <Modal title={`إيميل أسئلة الخبير · ${p?.name ?? ""}`} onClose={onClose} width="max-w-3xl">
-      <p className="mb-3 text-sm text-muted">يُنزَّل ملف مسودة (.eml) يفتح في Outlook وفيه خطاب الأسئلة (Word) مرفقاً. بعد التنزيل يُعلَّم الخطاب «تم الإرسال».</p>
+      <p className="mb-3 text-sm text-muted">يُرسل الإيميل مباشرة من بريدك المربوط، أو يُنزَّل ملف مسودة (.eml) يفتح في Outlook، وفي الحالتين خطاب الأسئلة (Word) مرفق. بعدها يُعلَّم الخطاب «تم الإرسال».</p>
       {p?.lawyer && (
         <label className="mb-2 flex items-center gap-2 text-sm">
           <input type="checkbox" checked={toLawyer} onChange={(e) => { setToLawyer(e.target.checked); const v = qLetterVars(c, { ...l, send_to: e.target.checked ? "lawyer" : "party" }, refText, office); setBody(qMailBody(c, l, refText, office, v.addr)); }} /> مخاطبة المحامي ({p.lawyer}) بصفته وكيل الطرف
@@ -288,6 +295,16 @@ function MailModal({ c, l, refText, office, onClose }: { c: Case; l: QLetter; re
       </label>
       {err && <p className="mt-2 text-sm text-red-700">{err}</p>}
       <div className="mt-4 flex flex-wrap gap-2">
+        <SendNow
+          caseId={c.id}
+          disabled={busy}
+          prepare={async () => {
+            const to = recipients();
+            if (!to.length) return "اختر مرسلاً إليه واحداً على الأقل.";
+            return { to, cc, subject, body, attachments: [await attachment()], what: `أسئلة الخبير إلى ${p?.name ?? ""}` };
+          }}
+          onSent={() => (markDone(), onClose())}
+        />
         <button disabled={busy} onClick={download} className="rounded-lg bg-ink hover:bg-ink-hover px-5 py-2 font-semibold text-white disabled:opacity-60">
           تنزيل مسودة Outlook مع المرفق
         </button>

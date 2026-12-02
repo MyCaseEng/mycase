@@ -216,15 +216,21 @@ export function simpleDocx(title: string, subtitle: string, lines: string[]) {
 
 // ---- Outlook draft (.eml) with the Word letter attached ----
 export const b64utf8 = (s: string) => bufToB64(new TextEncoder().encode(s).buffer as ArrayBuffer);
-export function buildEml(to: string[], cc: string, subject: string, body: string, att: { name: string; type: string; b64: string }[] = []) {
+export type MailAtt = { name: string; type: string; b64: string };
+// The email text as right-to-left HTML (Arabic reads correctly in Outlook and Gmail).
+export function mailHtml(body: string) {
   const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  const html = `<html><head><meta charset="utf-8"></head><body><div dir="rtl" style="font-family:Arial,Tahoma,sans-serif;font-size:11pt;text-align:right">${body
+  return `<html><head><meta charset="utf-8"></head><body><div dir="rtl" style="font-family:Arial,Tahoma,sans-serif;font-size:11pt;text-align:right">${body
     .split("\n")
     .map((l) => (l.trim() ? esc(l) : "&nbsp;"))
     .join("<br>\n")}</div></body></html>`;
+}
+// draft = true: opens in Outlook as an unsent message; false: a message ready to send (Gmail).
+export function buildEml(to: string[], cc: string, subject: string, body: string, att: MailAtt[] = [], draft = true) {
+  const html = mailHtml(body);
   const wrap = (b: string) => b.replace(/.{1,76}/g, "$&\r\n");
   const B = "----=_mycase_" + Date.now().toString(36);
-  const head = ["X-Unsent: 1", "To: " + to.join(", "), cc ? "Cc: " + cc : null, `Subject: =?UTF-8?B?${b64utf8(subject)}?=`, "MIME-Version: 1.0", `Content-Type: multipart/mixed; boundary="${B}"`, ""].filter((x) => x !== null) as string[];
+  const head = [draft ? "X-Unsent: 1" : null, "To: " + to.join(", "), cc ? "Cc: " + cc : null, `Subject: =?UTF-8?B?${b64utf8(subject)}?=`, "MIME-Version: 1.0", `Content-Type: multipart/mixed; boundary="${B}"`, ""].filter((x) => x !== null) as string[];
   const parts = ["--" + B, "Content-Type: text/html; charset=UTF-8", "Content-Transfer-Encoding: base64", "", wrap(b64utf8(html))];
   att.forEach((a) =>
     parts.push("--" + B, `Content-Type: ${a.type}; name="=?UTF-8?B?${b64utf8(a.name)}?="`, "Content-Transfer-Encoding: base64", `Content-Disposition: attachment; filename="=?UTF-8?B?${b64utf8(a.name)}?="`, "", wrap(a.b64))

@@ -12,6 +12,7 @@ import { countryName, flagUrl, validCountry } from "@/lib/countries";
 import { SpecialtyIcon, specialtyOf } from "@/lib/specialties";
 import Link from "next/link";
 import TeamTab from "./team-tab";
+import MailTab from "./mail-tab";
 import { SETTINGS_TABS as TABS, settingsHref, type SettingsTab as Tab } from "@/lib/settings-tabs";
 
 async function saveOffice(_: unknown, form: FormData): Promise<{ ok: boolean; text: string }> {
@@ -64,7 +65,8 @@ async function saveWork(_: unknown, form: FormData): Promise<{ ok: boolean; text
 }
 
 export default async function SettingsPage({ searchParams }: PageProps<"/settings">) {
-  const q = (await searchParams).tab;
+  const sp = await searchParams;
+  const q = sp.tab;
   const tab: Tab = TABS.some(([k]) => k === q) ? (q as Tab) : "office";
   const ctx = await getCtx();
   const supabase = await createClient();
@@ -88,6 +90,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
         ))}
       </nav>
       {tab === "team" && <TeamTab />}
+      {tab === "mail" && <MailTab result={typeof sp.mail === "string" ? sp.mail : undefined} />}
       {tab === "office" && (
       <SaveForm action={saveOffice} canSave={isAdmin} className="space-y-4 rounded-xl border border-line bg-white p-5">
         <h2 className="font-semibold">بيانات المكتب</h2>

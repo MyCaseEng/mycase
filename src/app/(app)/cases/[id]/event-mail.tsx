@@ -7,6 +7,7 @@ import { EV_TPL, evMailVars, fillTpl, invitedOf, type OfficeInfo } from "@/lib/d
 import { buildEml, safeName, saveBlob } from "@/lib/docx";
 import { normRole } from "@/lib/format";
 import { Modal, inputCls } from "@/components/ui";
+import SendNow from "../../send-now";
 
 type Rc = { key: string; email: string; label: string; party: Party; lawyer: boolean };
 
@@ -82,6 +83,11 @@ export default function EventMail({ c, e, office, onClose }: { c: Case; e: Ev; o
       {err && <p className="mt-2 text-sm text-red-700">{err}</p>}
       {copied && <p className="mt-2 text-sm text-green-700">{copied}</p>}
       <div className="mt-4 flex flex-wrap gap-2">
+        <SendNow
+          caseId={c.id}
+          prepare={async () => (toList().length ? { to: toList(), cc: cc.trim(), subject: subj, body: text, what: `${e.type} ${e.date.replace(/-/g, ".")}` } : "اختر مرسلاً إليه واحداً على الأقل، أو اكتب بريداً إضافياً.")}
+          onSent={onClose}
+        />
         <button onClick={download} className="rounded-lg bg-ink px-5 py-2 font-semibold text-white hover:bg-ink-hover">
           تنزيل مسودة Outlook
         </button>
@@ -95,7 +101,7 @@ export default function EventMail({ c, e, office, onClose }: { c: Case; e: Ev; o
           نسخ النص
         </button>
       </div>
-      <p className="mt-2 text-xs text-muted">«تنزيل مسودة Outlook» ينزّل ملفاً تفتحه فيظهر في Outlook رسالةً جاهزة، وأنت من يضغط «إرسال». «فتح ببرنامج البريد» أسرع لكنه قد يقصّ النص العربي الطويل.</p>
+      <p className="mt-2 text-xs text-muted">«إرسال الآن» يرسل من بريدك المربوط مباشرة. «تنزيل مسودة Outlook» ينزّل ملفاً تفتحه فيظهر في Outlook رسالةً جاهزة، وأنت من يضغط «إرسال». «فتح ببرنامج البريد» أسرع لكنه قد يقصّ النص العربي الطويل.</p>
     </Modal>
   );
 }

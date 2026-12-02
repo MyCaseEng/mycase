@@ -4,6 +4,7 @@ export const SETTINGS_TABS = [
   ["team", "فريق العمل"],
   ["refs", "الأرقام المرجعية والأسئلة"],
   ["templates", "قوالب Word"],
+  ["mail", "البريد الإلكتروني"],
 ] as const;
 export type SettingsTab = (typeof SETTINGS_TABS)[number][0];
 export const settingsHref = (k: SettingsTab) => (k === "office" ? "/settings" : `/settings?tab=${k}`);
