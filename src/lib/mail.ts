@@ -85,7 +85,7 @@ export function unseal(s: string) {
   return Buffer.concat([d.update(enc), d.final()]).toString("utf8");
 }
 
-export type Outgoing = { to: string[]; cc: string[]; subject: string; body: string; attachments: MailAtt[] };
+export type Outgoing = { to: string[]; cc: string[]; subject: string; body: string; attachments: MailAtt[]; fromName?: string; fromEmail?: string };
 
 // Sends one message. Returns the refresh token to keep if the provider issued a new one (Microsoft rotates it).
 export async function sendWith(p: Provider, refresh: string, m: Outgoing): Promise<{ ok: true; refresh?: string } | { ok: false; error: string; reconnect?: boolean }> {
@@ -94,7 +94,9 @@ export async function sendWith(p: Provider, refresh: string, m: Outgoing): Promi
   const auth = { Authorization: `Bearer ${t.access_token}` };
   let res: Response;
   if (p === "google") {
-    const raw = Buffer.from(buildEml(m.to, m.cc.join(", "), m.subject, m.body, m.attachments, false), "utf8").toString("base64url");
+    // the sender's name with the address (a bare address looks less trustworthy to mail filters)
+    const from = m.fromEmail ? (m.fromName ? `=?UTF-8?B?${Buffer.from(m.fromName, "utf8").toString("base64")}?= <${m.fromEmail}>` : m.fromEmail) : undefined;
+    const raw = Buffer.from(buildEml(m.to, m.cc.join(", "), m.subject, m.body, m.attachments, false, from), "utf8").toString("base64url");
     res = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", { method: "POST", headers: { ...auth, "Content-Type": "application/json" }, body: JSON.stringify({ raw }), cache: "no-store" });
   } else {
     const rc = (a: string[]) => a.map((address) => ({ emailAddress: { address } }));

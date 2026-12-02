@@ -50,7 +50,7 @@ export async function sendMailNow(
   } catch {
     return { ok: false, text: "انتهى ربط البريد. أعد ربطه من الإعدادات ← البريد الإلكتروني." };
   }
-  const r = await sendWith(acc.provider as Provider, refresh, { to, cc, subject: m.subject.trim(), body: m.body, attachments: m.attachments ?? [] });
+  const r = await sendWith(acc.provider as Provider, refresh, { to, cc, subject: m.subject.trim(), body: m.body, attachments: m.attachments ?? [], fromName: ctx.displayName || undefined, fromEmail: acc.email });
   if (!r.ok) {
     console.error("mail send", acc.provider, r.error);
     // a connection that cannot send is removed, so the settings page offers to connect again

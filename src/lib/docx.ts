@@ -226,11 +226,11 @@ export function mailHtml(body: string) {
     .join("<br>\n")}</div></body></html>`;
 }
 // draft = true: opens in Outlook as an unsent message; false: a message ready to send (Gmail).
-export function buildEml(to: string[], cc: string, subject: string, body: string, att: MailAtt[] = [], draft = true) {
+export function buildEml(to: string[], cc: string, subject: string, body: string, att: MailAtt[] = [], draft = true, from?: string) {
   const html = mailHtml(body);
   const wrap = (b: string) => b.replace(/.{1,76}/g, "$&\r\n");
   const B = "----=_mycase_" + Date.now().toString(36);
-  const head = [draft ? "X-Unsent: 1" : null, "To: " + to.join(", "), cc ? "Cc: " + cc : null, `Subject: =?UTF-8?B?${b64utf8(subject)}?=`, "MIME-Version: 1.0", `Content-Type: multipart/mixed; boundary="${B}"`, ""].filter((x) => x !== null) as string[];
+  const head = [draft ? "X-Unsent: 1" : null, from ? "From: " + from : null, "To: " + to.join(", "), cc ? "Cc: " + cc : null, `Subject: =?UTF-8?B?${b64utf8(subject)}?=`, "MIME-Version: 1.0", `Content-Type: multipart/mixed; boundary="${B}"`, ""].filter((x) => x !== null) as string[];
   // plain text + HTML as alternatives: an HTML-only message looks like spam to mail filters
   const A = B + "_alt";
   const parts = [
