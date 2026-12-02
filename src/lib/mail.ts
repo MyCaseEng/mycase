@@ -35,7 +35,7 @@ export function authUrl(p: Provider, redirect: string, state: string) {
   return `${CFG[p].auth}?${q}`;
 }
 
-type Tok = { access_token?: string; refresh_token?: string; id_token?: string; error?: string; error_description?: string };
+type Tok = { access_token?: string; refresh_token?: string; id_token?: string; scope?: string; error?: string; error_description?: string };
 async function tokenCall(p: Provider, body: Record<string, string>): Promise<Tok> {
   const res = await fetch(CFG[p].token, {
     method: "POST",
@@ -50,6 +50,9 @@ async function tokenCall(p: Provider, body: Record<string, string>): Promise<Tok
 export async function exchangeCode(p: Provider, code: string, redirect: string): Promise<{ email: string; refresh: string } | { error: string }> {
   const t = await tokenCall(p, { grant_type: "authorization_code", code, redirect_uri: redirect, ...(p === "microsoft" ? { scope: CFG[p].scope } : {}) });
   if (!t.access_token || !t.refresh_token) return { error: t.error_description || t.error || "no_token" };
+  // Google lets the user untick the send permission on its consent page: without it nothing can be sent
+  const need = p === "google" ? "gmail.send" : "mail.send";
+  if (t.scope && !t.scope.toLowerCase().includes(need)) return { error: "no_scope" };
   let email = "";
   if (p === "google" && t.id_token) {
     try {
@@ -106,7 +109,8 @@ export async function sendWith(p: Provider, refresh: string, m: Outgoing): Promi
   }
   if (!res.ok) {
     const j = await res.json().catch(() => ({}));
-    return { ok: false, error: j?.error?.message || j?.error_description || `HTTP ${res.status}`, reconnect: res.status === 401 || res.status === 403 };
+    const msg: string = j?.error?.message || j?.error_description || `HTTP ${res.status}`;
+    return { ok: false, error: msg, reconnect: res.status === 401 || /insufficient|scope|permission/i.test(msg) };
   }
   return { ok: true, refresh: t.refresh_token && t.refresh_token !== refresh ? t.refresh_token : undefined };
 }

@@ -26,7 +26,7 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/api/mail/callbac
   const got = await exchangeCode(provider, q.get("code")!, `${req.nextUrl.origin}/api/mail/callback/${provider}`);
   if ("error" in got) {
     console.error("mail connect", provider, got.error);
-    return back("fail");
+    return back(got.error === "no_scope" ? "scope" : "fail");
   }
   const admin = createAdminClient();
   if (!admin) return back("fail");

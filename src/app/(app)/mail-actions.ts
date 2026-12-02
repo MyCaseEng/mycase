@@ -53,7 +53,12 @@ export async function sendMailNow(
   const r = await sendWith(acc.provider as Provider, refresh, { to, cc, subject: m.subject.trim(), body: m.body, attachments: m.attachments ?? [] });
   if (!r.ok) {
     console.error("mail send", acc.provider, r.error);
-    return { ok: false, text: r.reconnect ? "انتهى ربط البريد أو سُحبت الصلاحية. أعد ربطه من الإعدادات ← البريد الإلكتروني." : `لم يُرسَل الإيميل: ${r.error}` };
+    return {
+      ok: false,
+      text: r.reconnect
+        ? `لم تكتمل صلاحية الإرسال. ألغِ الربط وأعد ربط البريد من الإعدادات ← البريد الإلكتروني، وعلّم خانة الإرسال في صفحة ${acc.provider === "google" ? "Google" : "Microsoft"}. (${r.error})`
+        : `لم يُرسَل الإيميل: ${r.error}`,
+    };
   }
   if (r.refresh) await admin.from("mail_accounts").update({ token_enc: seal(r.refresh), updated_at: new Date().toISOString() }).eq("user_id", ctx.userId);
 
