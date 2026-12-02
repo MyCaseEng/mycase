@@ -6,6 +6,7 @@ export type OfficeSettings = {
   refPrefix: string;
   qTemplates: Record<string, string[]>;
   defaultReplyDays: number;
+  mailCc: string[]; // addresses copied (CC) on every email sent from the platform
 };
 
 // Office settings live in office_settings.data (jsonb); missing keys fall back to the office defaults.
@@ -18,5 +19,6 @@ export async function getSettings(officeId: string): Promise<OfficeSettings> {
     // once the office saves its own templates they replace the defaults (so a default can be deleted)
     qTemplates: d.qTemplates && Object.keys(d.qTemplates).length ? d.qTemplates : QTPL_DEFAULT,
     defaultReplyDays: d.defaultReplyDays || 5,
+    mailCc: Array.isArray(d.mailCc) ? d.mailCc : [],
   };
 }

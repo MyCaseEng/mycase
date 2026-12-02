@@ -1,11 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { getCtx } from "@/lib/office";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { exchangeCode, isProvider, seal } from "@/lib/mail";
 
-// Step 2: the provider sends the user back here with a one-time code; we keep the mailbox, encrypted.
-export async function GET(req: NextRequest, ctx: RouteContext<"/api/mail/callback/[provider]">) {
-  const { provider } = await ctx.params;
+// Step 2: the provider sends the expert back here with a one-time code; the office mailbox is kept, encrypted.
+export async function GET(req: NextRequest, rc: RouteContext<"/api/mail/callback/[provider]">) {
+  const { provider } = await rc.params;
   const q = req.nextUrl.searchParams;
   const back = (mail: string) => {
     const u = new URL("/settings?tab=mail", req.nextUrl.origin);
@@ -18,10 +19,8 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/api/mail/callbac
   if (!isProvider(provider) || !saved || saved !== `${provider}.${q.get("state")}`) return back("expired");
   if (q.get("error") || !q.get("code")) return back("cancel");
 
-  const supabase = await createClient();
-  const { data: cl } = await supabase.auth.getClaims();
-  const userId = cl?.claims?.sub;
-  if (!userId) return back("expired");
+  const ctx = await getCtx();
+  if (ctx.realRole !== "admin") return back("admin");
 
   const got = await exchangeCode(provider, q.get("code")!, `${req.nextUrl.origin}/api/mail/callback/${provider}`);
   if ("error" in got) {
@@ -30,10 +29,14 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/api/mail/callbac
   }
   const admin = createAdminClient();
   if (!admin) return back("fail");
-  const { error } = await admin.from("mail_accounts").upsert({ user_id: userId, provider, email: got.email, token_enc: seal(got.refresh), updated_at: new Date().toISOString() });
+  const { error } = await admin
+    .from("office_mailbox")
+    .upsert({ office_id: ctx.officeId, provider, email: got.email, token_enc: seal(got.refresh), connected_by: ctx.userId, updated_at: new Date().toISOString() });
   if (error) {
     console.error("mail save", error.message);
     return back(/relation|does not exist|schema cache/i.test(error.message) ? "nodb" : "fail");
   }
+  const supabase = await createClient();
+  await supabase.from("activity").insert({ office_id: ctx.officeId, action: "ربط بريد الإرسال", detail: { name: got.email } });
   return back("ok");
 }

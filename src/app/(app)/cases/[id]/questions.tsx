@@ -14,7 +14,7 @@ import { questionsForm } from "@/lib/forms";
 import { makeForm } from "../form-loader";
 import { caseRef, srcOf } from "@/lib/format";
 import { logDoc, setLetterSendTo } from "../doc-actions";
-import SendNow from "../../send-now";
+import SendNow, { useAutoCc, useOfficeMail } from "../../send-now";
 
 const panel = "rounded-2xl border border-line bg-white p-5";
 
@@ -232,6 +232,8 @@ function MailModal({ c, l, refText, office, onClose }: { c: Case; l: QLetter; re
   const [sel, setSel] = useState(rc.filter((r) => r.on).map((r) => r.email));
   const [extra, setExtra] = useState("");
   const [cc, setCc] = useState("");
+  const mail = useOfficeMail();
+  useAutoCc(mail, setCc);
   const build = () => {
     const v = qLetterVars(c, { ...l, send_to: toLawyer ? "lawyer" : "party" }, refText, office);
     return qMailBody(c, l, refText, office, v.addr);
@@ -268,7 +270,7 @@ function MailModal({ c, l, refText, office, onClose }: { c: Case; l: QLetter; re
   }
   return (
     <Modal title={`إيميل أسئلة الخبير · ${p?.name ?? ""}`} onClose={onClose} width="max-w-3xl">
-      <p className="mb-3 text-sm text-muted">يُرسل الإيميل مباشرة من بريدك المربوط، أو يُنزَّل ملف مسودة (.eml) يفتح في Outlook، وفي الحالتين خطاب الأسئلة (Word) مرفق. بعدها يُعلَّم الخطاب «تم الإرسال».</p>
+      <p className="mb-3 text-sm text-muted">يُرسل الإيميل مباشرة من بريد المكتب المربوط، أو يُنزَّل ملف مسودة (.eml) يفتح في Outlook، وفي الحالتين خطاب الأسئلة (Word) مرفق. بعدها يُعلَّم الخطاب «تم الإرسال».</p>
       {p?.lawyer && (
         <label className="mb-2 flex items-center gap-2 text-sm">
           <input type="checkbox" checked={toLawyer} onChange={(e) => { setToLawyer(e.target.checked); const v = qLetterVars(c, { ...l, send_to: e.target.checked ? "lawyer" : "party" }, refText, office); setBody(qMailBody(c, l, refText, office, v.addr)); }} /> مخاطبة المحامي ({p.lawyer}) بصفته وكيل الطرف
@@ -296,6 +298,7 @@ function MailModal({ c, l, refText, office, onClose }: { c: Case; l: QLetter; re
       {err && <p className="mt-2 text-sm text-red-700">{err}</p>}
       <div className="mt-4 flex flex-wrap gap-2">
         <SendNow
+          mail={mail}
           caseId={c.id}
           disabled={busy}
           prepare={async () => {
