@@ -231,7 +231,25 @@ export function buildEml(to: string[], cc: string, subject: string, body: string
   const wrap = (b: string) => b.replace(/.{1,76}/g, "$&\r\n");
   const B = "----=_mycase_" + Date.now().toString(36);
   const head = [draft ? "X-Unsent: 1" : null, "To: " + to.join(", "), cc ? "Cc: " + cc : null, `Subject: =?UTF-8?B?${b64utf8(subject)}?=`, "MIME-Version: 1.0", `Content-Type: multipart/mixed; boundary="${B}"`, ""].filter((x) => x !== null) as string[];
-  const parts = ["--" + B, "Content-Type: text/html; charset=UTF-8", "Content-Transfer-Encoding: base64", "", wrap(b64utf8(html))];
+  // plain text + HTML as alternatives: an HTML-only message looks like spam to mail filters
+  const A = B + "_alt";
+  const parts = [
+    "--" + B,
+    `Content-Type: multipart/alternative; boundary="${A}"`,
+    "",
+    "--" + A,
+    "Content-Type: text/plain; charset=UTF-8",
+    "Content-Transfer-Encoding: base64",
+    "",
+    wrap(b64utf8(body.replace(/\r?\n/g, "\r\n"))),
+    "--" + A,
+    "Content-Type: text/html; charset=UTF-8",
+    "Content-Transfer-Encoding: base64",
+    "",
+    wrap(b64utf8(html)),
+    "--" + A + "--",
+    "",
+  ];
   att.forEach((a) =>
     parts.push("--" + B, `Content-Type: ${a.type}; name="=?UTF-8?B?${b64utf8(a.name)}?="`, "Content-Transfer-Encoding: base64", `Content-Disposition: attachment; filename="=?UTF-8?B?${b64utf8(a.name)}?="`, "", wrap(a.b64))
   );
