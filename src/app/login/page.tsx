@@ -214,6 +214,10 @@ export default function LoginPage() {
           <Link href="/guide" className="mt-6 block rounded-lg border border-white/20 p-2.5 text-center text-sm font-medium hover:underline lg:border-line">
             ما هي المنصة وكيف تعمل؟ دليل المستخدم بالصور ←
           </Link>
+          <div className="mt-3 flex justify-center gap-4 text-xs text-white/60 lg:text-neutral-500">
+            <Link href="/terms" className="hover:underline">شروط الاستخدام</Link>
+            <Link href="/privacy" className="hover:underline">سياسة الخصوصية · Privacy</Link>
+          </div>
         </div>
       </section>
 

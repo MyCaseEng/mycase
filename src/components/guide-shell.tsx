@@ -19,6 +19,11 @@ export default function GuideShell({ children }: { children: React.ReactNode }) 
         </div>
       </header>
       <main className="mx-auto w-full max-w-6xl flex-1 space-y-4 px-4 py-6">{children}</main>
+      <footer className="border-t border-line py-4 text-center text-xs text-muted">
+        <Link href="/terms" className="hover:underline">شروط الاستخدام</Link>
+        <span className="mx-2">·</span>
+        <Link href="/privacy" className="hover:underline">سياسة الخصوصية · Privacy Policy</Link>
+      </footer>
     </div>
   );
 }
