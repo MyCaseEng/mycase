@@ -68,7 +68,7 @@ export default async function Home() {
 
       <section className="rounded-2xl border border-line bg-white p-4">
         <h2 className="mb-2 flex items-center gap-2 font-semibold">
-          تنبيهات اليوم
+          جدول عمل اليوم
           {notes.length > 0 && <span className="rounded-full bg-brand-soft px-2 py-0.5 text-xs text-brand">{notes.length}</span>}
         </h2>
         {!notes.length && <p className="py-1 text-sm text-muted">لا اجتماعات ولا معاينات ولا جلسات اليوم، ولا تقارير يقترب موعد تسليمها.</p>}
