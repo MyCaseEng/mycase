@@ -55,7 +55,7 @@ export default function Shell({
             ☰
           </button>
           <div className="hidden min-w-0 flex-1 justify-center xl:flex">
-            <Nav horizontal owner={owner} mode={mode} />
+            <Nav horizontal owner={owner} mode={mode} activities={activities} />
           </div>
           <div className="ms-auto flex items-center gap-2 xl:ms-0">
             {activities.length > 1 && <ModeSwitch mode={mode} />}
@@ -70,7 +70,7 @@ export default function Shell({
           <div className="absolute inset-0 bg-black/30" />
           <aside className="absolute inset-y-0 right-0 flex w-64 flex-col gap-5 bg-white p-4 shadow-xl" onClick={(e) => e.stopPropagation()}>
             {logo}
-            <Nav onNavigate={() => setOpen(false)} owner={owner} mode={mode} />
+            <Nav onNavigate={() => setOpen(false)} owner={owner} mode={mode} activities={activities} />
             <div className="mt-auto border-t border-line pt-3 text-sm">
               <div className="font-semibold">{user.name}</div>
               <div className="text-xs text-muted">{user.role}</div>

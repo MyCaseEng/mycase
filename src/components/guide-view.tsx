@@ -1,14 +1,16 @@
 import Link from "next/link";
-import { GUIDE, STAGES, guideImg, type GuideTask } from "@/lib/guide";
+import { STAGES, SIDE_TITLE, guideImg, guideOf, sideOfTask, stagesOf, tasksOf, type GuideTask, type Side } from "@/lib/guide";
 import GuideIcon from "@/components/guide-icons";
 
 // One task: numbered steps beside a picture carrying the same numbers
-export function GuideTaskView({ g, signedIn, base = "/guide" }: { g: GuideTask; signedIn: boolean; base?: string }) {
-  const stage = STAGES.find((s) => s.id === g.stage)!;
+export function GuideTaskView({ g, signedIn, base = "/guide", side }: { g: GuideTask; signedIn: boolean; base?: string; side?: Side }) {
+  const s = side ?? sideOfTask(g);
+  // a shared task shows the stage of the guide it is read in
+  const stage = STAGES.find((x) => x.side === s && (x.id === g.stage || g.also?.includes(x.id)))!;
   return (
     <div className="space-y-4">
       <div>
-        <div className="text-sm text-muted"><Link href={base} className="hover:text-brand">دليل المستخدم</Link> ‹ {stage.title}</div>
+        <div className="text-sm text-muted"><Link href={base} className="hover:text-brand">{SIDE_TITLE[s]}</Link> ‹ {stage.title}</div>
         <div className="mt-1 flex flex-wrap items-center gap-3">
           <span className="grid size-10 place-items-center rounded-xl bg-brand-soft text-brand"><GuideIcon name={g.icon} size={22} /></span>
           <h1 className="flex-1 text-2xl font-bold">{g.title}</h1>
@@ -45,9 +47,10 @@ export function GuideSteps({ g }: { g: GuideTask }) {
 }
 
 // Previous / next task
-export function GuideNav({ id, base }: { id: string; base: string }) {
-  const i = GUIDE.findIndex((g) => g.id === id);
-  const prev = GUIDE[i - 1], next = GUIDE[i + 1];
+export function GuideNav({ id, base, side }: { id: string; base: string; side: Side }) {
+  const list = guideOf(side);
+  const i = list.findIndex((g) => g.id === id);
+  const prev = list[i - 1], next = list[i + 1];
   return (
     <nav className="flex flex-wrap items-center gap-3">
       {prev && <Link href={`${base}/${prev.id}`} className="rounded-lg border border-line bg-white px-3 py-2 text-sm hover:border-brand">→ {prev.title}</Link>}
@@ -57,17 +60,17 @@ export function GuideNav({ id, base }: { id: string; base: string }) {
   );
 }
 
-// The guide index: the three stages as columns, their tasks as rows
-export default function GuideIndex({ base = "/guide" }: { base?: string }) {
+// The guide index of one side (the expert's or the arbitrator's): its three stages as columns, their tasks as rows
+export default function GuideIndex({ base = "/guide", side = "expertise" }: { base?: string; side?: Side }) {
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
-      {STAGES.map((st) => (
+      {stagesOf(side).map((st) => (
         <section key={st.id} className="rounded-2xl border border-line bg-white p-5">
           <div className="text-xs font-semibold text-muted">المرحلة {st.n}</div>
           <h2 className="text-lg font-bold">{st.title}</h2>
           <p className="mb-2 text-sm text-muted">{st.who}</p>
           <ul>
-            {GUIDE.filter((g) => g.stage === st.id).map((g) => (
+            {tasksOf(st.id).map((g) => (
               <li key={g.id} className="border-t border-line/60">
                 <Link href={`${base}/${g.id}`} className="flex items-start gap-3 py-3 hover:text-brand">
                   <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-soft text-brand"><GuideIcon name={g.icon} /></span>

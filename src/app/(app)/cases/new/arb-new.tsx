@@ -7,7 +7,7 @@ import { ArbFields } from "../[id]/arb/arb-view";
 import type { ConflictHit } from "@/lib/arb";
 import { Field, Msg, inputCls } from "@/components/ui";
 
-export default function ArbNew({ suggested }: { suggested: string }) {
+export default function ArbNew({ suggested, defaults }: { suggested: string; defaults?: { seat: string; language: string; law: string; currency: string; rules: string } }) {
   const [res, action, pending] = useActionState<Res, FormData>(createArb, null);
   const [type, setType] = useState<"adhoc" | "institutional">("adhoc");
   const [hits, setHits] = useState<ConflictHit[] | null>(null);
@@ -74,7 +74,7 @@ export default function ArbNew({ suggested }: { suggested: string }) {
       <section className="rounded-2xl border border-line bg-white p-5">
         <h2 className="mb-3 font-semibold">3. التحكيم واتفاقه</h2>
         <div className="grid gap-3 sm:grid-cols-2">
-          <ArbFields type={type} setType={setType} creating />
+          <ArbFields a={defaults ? { seat: defaults.seat, language: defaults.language, law: defaults.law, currency: defaults.currency, rules: defaults.rules } : undefined} type={type} setType={setType} creating />
         </div>
       </section>
 

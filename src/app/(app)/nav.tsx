@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
-import { SETTINGS_TABS, settingsHref } from "@/lib/settings-tabs";
+import { groupsFor, settingsHref, tabLabel } from "@/lib/settings-tabs";
 
 // Icons are the same line icons as the first platform.
 const ICON: Record<string, React.ReactNode> = {
@@ -37,7 +37,7 @@ const ITEMS = [
 // the arbitration side has no court-mandate procedures, and its cases are «ملفات التحكيم»
 const ARB_ITEMS = ITEMS.filter((it) => it.href !== "/procedures").map((it) => (it.href === "/cases" ? { ...it, label: "ملفات التحكيم" } : it));
 
-export default function Nav({ onNavigate, horizontal, owner, mode }: { onNavigate?: () => void; horizontal?: boolean; owner?: boolean; mode?: string }) {
+export default function Nav({ onNavigate, horizontal, owner, mode, activities = ["expertise"] }: { onNavigate?: () => void; horizontal?: boolean; owner?: boolean; mode?: string; activities?: string[] }) {
   const path = usePathname();
   const base = mode === "arbitration" ? ARB_ITEMS : ITEMS;
   const items = owner ? [...base, { href: "/platform", label: "لوحة المنصة" }] : base;
@@ -79,15 +79,20 @@ export default function Nav({ onNavigate, horizontal, owner, mode }: { onNavigat
         if (it.href !== "/settings") return link;
         // the settings: its sections in a small menu (top bar), or listed under it (side menu)
         return horizontal ? (
-          <SettingsMenu key={it.href} active={active}>{link}</SettingsMenu>
+          <SettingsMenu key={it.href} active={active} activities={activities}>{link}</SettingsMenu>
         ) : (
           <div key={it.href}>
             {link}
             <div className="ms-9 mt-0.5 flex flex-col border-s border-line">
-              {SETTINGS_TABS.map(([k, label]) => (
-                <Link key={k} href={settingsHref(k)} onClick={onNavigate} className="px-3 py-1.5 text-sm text-muted hover:text-brand">
-                  {label}
-                </Link>
+              {groupsFor(activities).map((g) => (
+                <div key={g.key}>
+                  <div className="px-3 pt-2 text-[11px] font-semibold text-muted/80">{g.label}</div>
+                  {g.tabs.map((k) => (
+                    <Link key={k} href={settingsHref(k)} onClick={onNavigate} className="block px-3 py-1.5 text-sm text-muted hover:text-brand">
+                      {tabLabel(k)}
+                    </Link>
+                  ))}
+                </div>
               ))}
             </div>
           </div>
@@ -98,7 +103,7 @@ export default function Nav({ onNavigate, horizontal, owner, mode }: { onNavigat
 }
 
 // «الإعدادات ▾»: the word opens the page; the arrow opens the list of its sections
-function SettingsMenu({ children, active }: { children: React.ReactNode; active: boolean }) {
+function SettingsMenu({ children, active, activities }: { children: React.ReactNode; active: boolean; activities: string[] }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -128,10 +133,15 @@ function SettingsMenu({ children, active }: { children: React.ReactNode; active:
       </button>
       {open && (
         <div className="absolute start-0 top-full z-40 mt-1 w-60 overflow-hidden rounded-xl border border-line bg-white py-1 shadow-lg">
-          {SETTINGS_TABS.map(([k, label]) => (
-            <Link key={k} href={settingsHref(k)} onClick={() => setOpen(false)} className="block px-4 py-2 text-sm hover:bg-background hover:text-brand">
-              {label}
-            </Link>
+          {groupsFor(activities).map((g) => (
+            <div key={g.key} className="border-b border-line/60 py-1 last:border-0">
+              <div className="px-4 pt-1 text-[11px] font-semibold text-muted">{g.label}</div>
+              {g.tabs.map((k) => (
+                <Link key={k} href={settingsHref(k)} onClick={() => setOpen(false)} className="block px-4 py-2 text-sm hover:bg-background hover:text-brand">
+                  {tabLabel(k)}
+                </Link>
+              ))}
+            </div>
           ))}
         </div>
       )}

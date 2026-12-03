@@ -1,6 +1,7 @@
 // The user guide: short tasks, each with its own page and a focused picture whose numbers match its steps.
 // One source read by: the guide index, the task page, the "Start here" help window, and the pictures script (scripts/guide-shots.py).
-export type Stage = "start" | "daily" | "report" | "arbitration";
+export type Stage = "start" | "daily" | "report" | "arb-start" | "arb-work" | "arb-award";
+export type Side = "expertise" | "arbitration";
 export type IconName = "help" | "flag" | "user-plus" | "users" | "building" | "list" | "file" | "home" | "chart" | "plus" | "search" | "note" | "check" | "clock" | "calendar" | "coins" | "upload" | "folder" | "send" | "hash";
 export type Shot = {
   path: string; clip: string; maxH?: number;
@@ -8,14 +9,24 @@ export type Shot = {
   mode?: "arbitration"; // the picture is taken on the arbitration side
   marks: string[];
 };
-export type GuideTask = { id: string; stage: Stage; icon: IconName; title: string; who: string; intro: string; steps: string[]; notes?: string[]; href?: string; open?: string; shot: Shot };
+export type GuideTask = { id: string; stage: Stage; also?: Stage[]; icon: IconName; title: string; who: string; intro: string; steps: string[]; notes?: string[]; href?: string; open?: string; shot: Shot };
 
-export const STAGES: { id: Stage; n: number; title: string; who: string }[] = [
-  { id: "start", n: 1, title: "البداية", who: "لمدير المكتب، مرة واحدة" },
-  { id: "daily", n: 2, title: "العمل اليومي", who: "للفريق، كل يوم" },
-  { id: "report", n: 3, title: "التقرير والتسليم", who: "عند إعداد التقرير وإيداعه" },
-  { id: "arbitration", n: 4, title: "التحكيم", who: "للمحكّم وأمين سر الهيئة" },
+// Two guides, kept apart: the expert's (expertise side) and the arbitrator's (arbitration side).
+// A few office tasks (the team) belong to both and are listed in each.
+export const STAGES: { id: Stage; side: Side; n: number; title: string; who: string }[] = [
+  { id: "start", side: "expertise", n: 1, title: "البداية", who: "لمدير المكتب، مرة واحدة" },
+  { id: "daily", side: "expertise", n: 2, title: "العمل اليومي", who: "للفريق، كل يوم" },
+  { id: "report", side: "expertise", n: 3, title: "التقرير والتسليم", who: "عند إعداد التقرير وإيداعه" },
+  { id: "arb-start", side: "arbitration", n: 1, title: "البداية", who: "للمحكّم، مرة واحدة" },
+  { id: "arb-work", side: "arbitration", n: 2, title: "إدارة ملف التحكيم", who: "للمحكّم وأمين السر" },
+  { id: "arb-award", side: "arbitration", n: 3, title: "الحكم وما بعده", who: "عند إقفال المرافعة وإصدار الحكم" },
 ];
+export const SIDE_TITLE: Record<Side, string> = { expertise: "دليل الخبير", arbitration: "دليل المحكّم" };
+export const stagesOf = (side: Side) => STAGES.filter((s) => s.side === side);
+export const tasksOf = (stage: Stage) => [...GUIDE.filter((g) => g.stage === stage), ...GUIDE.filter((g) => g.also?.includes(stage))];
+// the tasks of one guide, in order (a shared task appears in both)
+export const guideOf = (side: Side) => stagesOf(side).flatMap((st) => tasksOf(st.id));
+export const sideOfTask = (g: GuideTask): Side => STAGES.find((s) => s.id === g.stage)!.side;
 export const guideImg = (id: string) => `/guide/${id}.webp`;
 
 // the demo cases the pictures are taken from (fake data only)
@@ -113,7 +124,7 @@ export const GUIDE: GuideTask[] = [
     },
   },
   {
-    id: "add-member", stage: "start", icon: "user-plus", title: "إضافة عضو إلى الفريق", who: "مدير المكتب", href: "/settings?tab=team", open: "الإعدادات ‹ فريق العمل",
+    id: "add-member", stage: "start", also: ["arb-start"], icon: "user-plus", title: "إضافة عضو إلى الفريق", who: "مدير المكتب", href: "/settings?tab=team", open: "الإعدادات ‹ فريق العمل",
     intro: "مدير المكتب يُنشئ حسابات موظفيه بنفسه، دون حاجة إلى بريد إلكتروني. من «الإعدادات» ← تبويب «فريق العمل»:",
     steps: [
       "الاسم كما يظهر في الدعاوى والسجلات، مثل: م. أحمد.",
@@ -128,7 +139,7 @@ export const GUIDE: GuideTask[] = [
     },
   },
   {
-    id: "manage-team", stage: "start", icon: "users", title: "إدارة الفريق", who: "مدير المكتب", href: "/settings?tab=team", open: "الإعدادات ‹ فريق العمل",
+    id: "manage-team", stage: "start", also: ["arb-start"], icon: "users", title: "إدارة الفريق", who: "مدير المكتب", href: "/settings?tab=team", open: "الإعدادات ‹ فريق العمل",
     intro: "في «الإعدادات» ← تبويب «فريق العمل»، بطاقة «أعضاء المكتب»، بجانب كل عضو:",
     steps: [
       "الصفة: «موظف» أو «مدير المكتب»، تغيّرها في أي وقت.",
@@ -426,7 +437,7 @@ export const GUIDE: GuideTask[] = [
   },
   // ===== التحكيم =====
   {
-    id: "arb-doors", stage: "arbitration", icon: "flag", title: "بوابتا الخبير والمحكّم", who: "الجميع", href: "/login", open: "صفحة الدخول",
+    id: "arb-doors", stage: "arb-start", icon: "flag", title: "بوابتا الخبير والمحكّم", who: "الجميع", href: "/login", open: "صفحة الدخول",
     intro: "أول ما يظهر في case-order.com بابان. الحسابات واحدة خلفهما، والباب يحدد أسئلة إنشاء المكتب والجهة التي تُفتح أولاً:",
     steps: [
       "«خبير»: إنشاء مكتب خبرة كما هو، وفي آخره سؤال «هل تمارس التحكيم أيضاً؟».",
@@ -436,7 +447,16 @@ export const GUIDE: GuideTask[] = [
     shot: { path: "/login", clip: "main section > div", maxH: 640, marks: ['button:has-text("خبير") >> nth=0', 'button:has-text("محكّم") >> nth=0'] },
   },
   {
-    id: "arb-new", stage: "arbitration", icon: "plus", title: "قيد طلب تحكيم وفحص التعارض", who: "المحكّم أو أمين السر", href: "/cases/new", open: "ملفات التحكيم ‹ طلب تحكيم جديد",
+    id: "arb-settings", stage: "arb-start", icon: "building", title: "تفعيل التحكيم وإعداداته", who: "صاحب المكتب", href: "/settings?tab=arb", open: "الإعدادات ‹ إعدادات التحكيم",
+    intro: "مكتب الخبرة يضيف التحكيم من «الإعدادات» ← «بيانات المكتب» ← «نشاط المكتب». ثم في «إعدادات التحكيم»:",
+    steps: [
+      "بيانات المحكّم: الصفة المهنية، ورقم القيد في جدول المحكّمين، ومراكز التحكيم. تُطبع في ترويسة نماذج التحكيم.",
+      "ما يبدأ به كل ملف جديد: المقر واللغة والقانون الواجب التطبيق والعملة، تُعدَّل في كل ملف حسب اتفاقه.",
+    ],
+    shot: { path: "/settings?tab=arb", mode: "arbitration", clip: "form:has(h2:has-text(\"إعدادات التحكيم\"))", maxH: 760, marks: ["input[name=arb_profession]", "input[name=seat]"] },
+  },
+  {
+    id: "arb-new", stage: "arb-work", icon: "plus", title: "قيد طلب تحكيم وفحص التعارض", who: "المحكّم أو أمين السر", href: "/cases/new", open: "ملفات التحكيم ‹ طلب تحكيم جديد",
     intro: "من جهة «التحكيم» ← «ملفات التحكيم» ← «طلب تحكيم جديد»:",
     steps: [
       "الأطراف ووكلاؤهم: المحتكم والمحتكم ضده، طرف في كل سطر.",
@@ -447,7 +467,7 @@ export const GUIDE: GuideTask[] = [
     shot: { path: "/cases/new", mode: "arbitration", clip: "main form", maxH: 900, fill: [["textarea[name=claimants]", "شركة الرؤية للواجهات"], ["textarea[name=respondents]", "شركة الأمل للمقاولات"]], marks: ["textarea[name=claimants]", 'button:has-text("افحص الآن")', "select[name=arb_type]"] },
   },
   {
-    id: "arb-file", stage: "arbitration", icon: "chart", title: "ملف التحكيم: المراحل والتنبيهات", who: "الجميع", href: "/cases", open: "ملفات التحكيم",
+    id: "arb-file", stage: "arb-work", icon: "chart", title: "ملف التحكيم: المراحل والتنبيهات", who: "الجميع", href: "/cases", open: "ملفات التحكيم",
     intro: "صفحة كل ملف تبدأ بثلاثة أشياء:",
     steps: [
       "مهلة إصدار الحكم: تُحسب من اتفاق الأطراف، أو شهراً من إقفال باب المرافعة، مع التمديد وأيام الوقف (المادة 31(5)).",
@@ -457,7 +477,7 @@ export const GUIDE: GuideTask[] = [
     shot: { path: ARB, mode: "arbitration", clip: sec("مراحل التحكيم"), maxH: 520, marks: [sec("مراحل التحكيم") + " li >> nth=0", sec("مراحل التحكيم") + " li.border-brand"] },
   },
   {
-    id: "arb-notices", stage: "arbitration", icon: "send", title: "الإخطارات والمذكرات: حماية الحكم", who: "أمين السر", href: "/cases", open: "ملف التحكيم",
+    id: "arb-notices", stage: "arb-work", icon: "send", title: "الإخطارات والمذكرات: حماية الحكم", who: "أمين السر", href: "/cases", open: "ملف التحكيم",
     intro: "من أسباب بطلان الحكم ألا يُخطر طرف إخطاراً صحيحاً، أو ألا يتمكن من عرض دفاعه (المادة 33(2)(ب)). لذلك:",
     steps: [
       "سجّل كل إخطار: لمن، ومتى، وبأي وسيلة، ودليل الاستلام. وبجانب كل جلسة وأمر إجرائي زر «سجّل: أُخطر الطرفان».",
@@ -466,7 +486,7 @@ export const GUIDE: GuideTask[] = [
     shot: { path: ARB, mode: "arbitration", clip: sec("سجل الإخطارات"), maxH: 600, marks: [sec("سجل الإخطارات") + " li >> nth=0", '^' + sec("سجل الإخطارات") + ' button:has-text("+ إخطار")'] },
   },
   {
-    id: "arb-award", stage: "arbitration", icon: "check", title: "إقفال المرافعة وقائمة التحقق قبل الحكم", who: "المحكّم", href: "/cases", open: "ملف التحكيم",
+    id: "arb-award", stage: "arb-award", icon: "check", title: "إقفال المرافعة وقائمة التحقق قبل الحكم", who: "المحكّم", href: "/cases", open: "ملف التحكيم",
     intro: "في قسم «إقفال المرافعة وإصدار الحكم»:",
     steps: [
       "آخر موعد لإصدار الحكم وأساس حسابه.",
@@ -476,7 +496,7 @@ export const GUIDE: GuideTask[] = [
     shot: { path: ARB, mode: "arbitration", clip: sec("إقفال المرافعة وإصدار الحكم"), maxH: 900, marks: [sec("إقفال المرافعة وإصدار الحكم") + " .bg-background >> nth=0", "input[name=closed_at]", sec("إقفال المرافعة وإصدار الحكم") + " ul li >> nth=0"] },
   },
   {
-    id: "arb-docs", stage: "arbitration", icon: "file", title: "نماذج المحكّم", who: "المحكّم أو أمين السر", href: "/cases", open: "ملف التحكيم",
+    id: "arb-docs", stage: "arb-work", icon: "file", title: "نماذج المحكّم", who: "المحكّم أو أمين السر", href: "/cases", open: "ملف التحكيم",
     intro: "أربعة عشر نموذجاً تُملأ من بيانات الملف: القبول والإفصاح، والإخطارات، والدعوة للاجتماع التمهيدي ومحضره، والأوامر الإجرائية، ووثيقة المهمة، وإخطار الجلسات ومحاضرها، وطلب مقدّم الأتعاب، وتعيين الخبير، وإقفال المرافعة، والحكم، وتسليمه، والتصحيح والتفسير.",
     steps: ["اختر النموذج، ثم المخاطَب أو الجلسة أو الأمر المعني.", "«معاينة وتعديل»: تعدّل أي فقرة، ثم تُصدر رقماً مرجعياً وتنزّل ملف Word."],
     shot: { path: ARB, mode: "arbitration", clip: sec("مستندات ونماذج المحكّم"), maxH: 700, marks: ['#docs button:has-text("قبول المهمة") >> nth=0', '#docs button:has-text("حكم التحكيم") >> nth=0'] },
