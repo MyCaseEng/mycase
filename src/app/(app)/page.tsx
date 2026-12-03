@@ -61,9 +61,9 @@ export default async function Home() {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <Stat label="إجمالي الدعاوى" value={counted.length} />
-        <Stat label="الدعاوى المسلّمة" value={delivered} />
         <Stat label="الدعاوى النشطة" value={activeN} accent />
+        <Stat label="الدعاوى المسلّمة" value={delivered} />
+        <Stat label="إجمالي الدعاوى" value={counted.length} />
       </div>
 
       <section className="rounded-2xl border border-line bg-white p-4">
