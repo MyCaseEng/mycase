@@ -2,20 +2,17 @@ import Link from "next/link";
 import { getCtx } from "@/lib/office";
 import { loadBoard, loadStartFacts, caseLabel, sideOf, isDelivered, type Case } from "@/lib/cases";
 import StartHere, { type StartStep } from "./start-here";
-import { fmtD, dayDiff, todayStr, normCaseNo, days as days_ } from "@/lib/format";
+import { fmtD, todayStr, normCaseNo } from "@/lib/format";
 
 const WEEKDAY = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
 const wd = (d: string) => WEEKDAY[new Date(d + "T00:00:00Z").getUTCDay()];
 const TYPE_TONE: Record<string, string> = {
   اجتماع: "bg-gold-soft text-gold",
   معاينة: "bg-emerald-50 text-emerald-800",
-  جلسة: "bg-brand-soft text-brand",
-  تقرير: "bg-red-50 text-red-800",
 };
-const SOON = 7; // report deadlines shown on the home page: late ones and those within a week
 
-// Home: the office in three numbers (total = delivered + active), then today's notices:
-// today's meetings, inspections and hearings, and reports whose deadline is near or past.
+// Home: the office in three numbers (active + delivered = total), then today's work:
+// the meetings and inspections scheduled for today, in time order.
 export default async function Home() {
   const ctx = await getCtx();
   const [{ cases }, facts] = await Promise.all([loadBoard(ctx.officeId), loadStartFacts(ctx.officeId)]);
@@ -27,19 +24,10 @@ export default async function Home() {
   const label = (c: Case) => caseLabel({ ...c, case_no: c.case_no ? normCaseNo(c.case_no) : null });
   const who = (c: Case) => sideOf(c, 1)[0]?.name ?? "";
 
-  type Note = { key: string; c: Case; type: string; time: string | null; place: string | null; dd: number | null; sort: string };
-  const todayEvents: Note[] = cases.flatMap((c) =>
-    c.events
-      .filter((e) => e.date === t)
-      .map((e) => ({ key: e.id, c, type: e.type, time: e.time, place: e.place ?? null, dd: null, sort: "1" + (e.time ?? "99") }))
-  );
-  const reports: Note[] = cases
-    .filter((c) => !isDelivered(c) && c.deadline && dayDiff(c.deadline) <= SOON)
-    .map((c) => {
-      const dd = dayDiff(c.deadline!);
-      return { key: `dl-${c.id}`, c, type: "تقرير", time: null, place: null, dd, sort: (dd < 0 ? "0" : "2") + String(dd + 1000).padStart(5, "0") };
-    });
-  const notes = [...todayEvents, ...reports].sort((a, b) => a.sort.localeCompare(b.sort));
+  // today's work: meetings and inspections scheduled for today, in time order (untimed ones last)
+  const notes = cases
+    .flatMap((c) => c.events.filter((e) => e.date === t && (e.type === "اجتماع" || e.type === "معاينة")).map((e) => ({ key: e.id, c, type: e.type, time: e.time, place: e.place ?? null })))
+    .sort((a, b) => (a.time ?? "99").localeCompare(b.time ?? "99"));
 
   const sample = cases.find((c) => c.is_sample);
   const start: StartStep[] = [
@@ -71,7 +59,7 @@ export default async function Home() {
           جدول عمل اليوم
           {notes.length > 0 && <span className="rounded-full bg-brand-soft px-2 py-0.5 text-xs text-brand">{notes.length}</span>}
         </h2>
-        {!notes.length && <p className="py-1 text-sm text-muted">لا اجتماعات ولا معاينات ولا جلسات اليوم، ولا تقارير يقترب موعد تسليمها.</p>}
+        {!notes.length && <p className="py-1 text-sm text-muted">لا اجتماعات ولا معاينات مبرمجة اليوم.</p>}
         <div className="divide-y divide-line">
           {notes.map((n) => (
             <Link key={n.key} href={`/cases/${n.c.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-1 py-2.5 text-sm hover:bg-background">
@@ -83,17 +71,7 @@ export default async function Home() {
                   {n.place ? ` · ${n.place}` : ""}
                 </span>
               </span>
-              <span className={`shrink-0 text-xs tabular-nums ${n.dd !== null && n.dd < 0 ? "font-semibold text-red-700" : n.dd === 0 ? "font-semibold text-amber-700" : "text-muted"}`}>
-                {n.dd === null
-                  ? n.time
-                    ? n.time.slice(0, 5)
-                    : "اليوم"
-                  : n.dd < 0
-                    ? `متأخر ${days_(n.dd)}`
-                    : n.dd === 0
-                      ? "التسليم اليوم"
-                      : `التسليم بعد ${days_(n.dd)} · ${fmtD(n.c.deadline!)}`}
-              </span>
+              <span className="shrink-0 text-sm font-semibold tabular-nums text-muted">{n.time ? n.time.slice(0, 5) : "بلا ساعة"}</span>
             </Link>
           ))}
         </div>
