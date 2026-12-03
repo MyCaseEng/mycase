@@ -95,6 +95,8 @@ export async function saveParty(caseId: string, partyId: string | null, _: Res, 
     lawyer: s(f, "lawyer"),
     lawyer_phone: s(f, "lawyer_phone"),
     lawyer_email: s(f, "lawyer_email"),
+    // the address field is on arbitration parties only (update 0032)
+    ...(f.has("address") ? { address: s(f, "address") } : {}),
   };
   if (!row.name) return { ok: false, text: "اكتب اسم الطرف." };
   const q = partyId

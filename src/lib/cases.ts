@@ -13,11 +13,12 @@ export type Party = {
   lawyer: string | null;
   lawyer_phone: string | null;
   lawyer_email: string | null;
+  address?: string | null; // update 0032
   sort: number;
 };
 export type Ev = {
   id: string;
-  type: "جلسة" | "اجتماع" | "معاينة";
+  type: "جلسة" | "اجتماع" | "معاينة" | "اجتماع تمهيدي" | "جلسة استماع" | "مداولة";
   date: string;
   time: string | null;
   place: string | null;
@@ -56,6 +57,7 @@ export type Case = {
   case_team: { user_id: string; duty: "executor" | "coordinator" }[];
   pays?: Pay[]; // undefined until the payments table exists
   is_sample?: boolean; // the sample case added to a new office
+  kind?: "expertise" | "arbitration"; // update 0032; missing = expertise
 };
 // A deposit paid to the court by a party, or fees the court paid out to the expert.
 export type Pay = {
@@ -91,27 +93,24 @@ export type Member = { user_id: string; display_name: string; short_name: string
 const CASE_SELECT =
   "id, case_no, case_type, category, authority, assign_src, circuit, judge, secretary, mission, received, prelim_date, deadline, due_note, deposit_ordered, claim_value, project_value, supplementary, status, report_date, created_at, proc_num, source_file, parties(*), events(*), case_team(user_id, duty)";
 
-export async function listCases(officeId: string) {
+// the case kind (expertise / arbitration) comes with update 0032; before it, every case is an expertise case
+export const kindOf = (c: Pick<Case, "kind">) => c.kind ?? "expertise";
+
+export async function listCases(officeId: string, kind?: "expertise" | "arbitration") {
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("cases")
-    .select(CASE_SELECT)
-    .eq("office_id", officeId)
-    .is("deleted_at", null)
-    .order("created_at", { ascending: false });
+  const q = (sel: string) => supabase.from("cases").select(sel).eq("office_id", officeId).is("deleted_at", null).order("created_at", { ascending: false });
+  let { data, error } = await q(CASE_SELECT + ", kind");
+  if (error) ({ data, error } = await q(CASE_SELECT));
   if (error) throw new Error(error.message);
-  return attachPays(officeId, (data ?? []) as unknown as Case[]);
+  const all = (data ?? []) as unknown as Case[];
+  return attachPays(officeId, kind ? all.filter((c) => kindOf(c) === kind) : all);
 }
 
 export async function getCase(officeId: string, id: string) {
   const supabase = await createClient();
-  const { data } = await supabase
-    .from("cases")
-    .select(CASE_SELECT)
-    .eq("office_id", officeId)
-    .eq("id", id)
-    .is("deleted_at", null)
-    .maybeSingle();
+  const q = (sel: string) => supabase.from("cases").select(sel).eq("office_id", officeId).eq("id", id).is("deleted_at", null).maybeSingle();
+  let { data, error } = await q(CASE_SELECT + ", kind");
+  if (error) ({ data, error } = await q(CASE_SELECT));
   if (!data) return null;
   return (await attachPays(officeId, [data as unknown as Case], id))[0];
 }
@@ -173,10 +172,10 @@ export async function listRefs(officeId: string, caseId?: string) {
 export const qOpen = (l: QLetter) => !l.reply_date || l.reply_type === "partial";
 
 // Everything the home board, the bell and the alerts need, in three queries.
-export async function loadBoard(officeId: string) {
+export async function loadBoard(officeId: string, kind?: "expertise" | "arbitration") {
   const supabase = await createClient();
   const [cases, letters, snoozes] = await Promise.all([
-    listCases(officeId),
+    listCases(officeId, kind),
     supabase.from("question_letters").select("*").eq("office_id", officeId).then((r) => (r.data ?? []) as (QLetter & { case_id: string })[]),
     supabase.from("alert_snoozes").select("case_id, alert_key, until").eq("office_id", officeId).then((r) => (r.data ?? []) as { case_id: string; alert_key: string; until: string }[]),
   ]);
@@ -248,6 +247,10 @@ export async function getOfficeInfo(officeId: string) {
     reg: v("expert_reg"),
     phone: v("phone"),
     email: v("email"),
+    // arbitration (update 0032)
+    arbReg: v("arb_reg"),
+    profession: v("arb_profession"),
+    activities: ((data as { activities?: string[] } | null)?.activities ?? ["expertise"]) as string[],
   };
 }
 
@@ -261,4 +264,28 @@ export async function loadLastActivity(officeId: string) {
     if (!m.has(a.case_id) || m.get(a.case_id)! < d) m.set(a.case_id, d);
   });
   return m;
+}
+
+// ---- arbitration (update 0032; tolerant: empty when the tables are missing) ----
+export async function loadArbOffice(officeId: string) {
+  const supabase = await createClient();
+  const [a, i] = await Promise.all([
+    supabase.from("arb_cases").select("*").eq("office_id", officeId),
+    supabase.from("arb_items").select("*").eq("office_id", officeId).order("created_at"),
+  ]);
+  const arbs = (a.error ? [] : a.data ?? []) as import("@/lib/arb").ArbCase[];
+  const items = (i.error ? [] : i.data ?? []) as import("@/lib/arb").ArbItem[];
+  return {
+    ready: !a.error,
+    arbOf: (id: string) => arbs.find((x) => x.case_id === id) ?? null,
+    itemsOf: (id: string) => items.filter((x) => x.case_id === id),
+  };
+}
+export async function loadArb(caseId: string) {
+  const supabase = await createClient();
+  const [a, i] = await Promise.all([
+    supabase.from("arb_cases").select("*").eq("case_id", caseId).maybeSingle(),
+    supabase.from("arb_items").select("*").eq("case_id", caseId).order("d1", { ascending: true, nullsFirst: false }).order("created_at"),
+  ]);
+  return { ready: !a.error, arb: (a.data ?? null) as import("@/lib/arb").ArbCase | null, items: (i.data ?? []) as import("@/lib/arb").ArbItem[] };
 }

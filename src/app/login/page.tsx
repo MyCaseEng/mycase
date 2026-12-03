@@ -7,7 +7,8 @@ import { createClient as createSupabaseJs } from "@supabase/supabase-js";
 import { LogoFull } from "@/components/logo";
 import { TERMS_VERSION } from "@/lib/terms";
 import { isStaffId, toAuthEmail } from "@/lib/staff";
-import { OfficeFields, TermsBox } from "@/app/welcome/form";
+import { OfficeFields, TermsBox, type Door } from "@/app/welcome/form";
+import { MODE_COOKIE } from "@/lib/office-cookie";
 
 type Mode = "signin" | "signup" | "forgot";
 
@@ -29,6 +30,27 @@ export default function LoginPage() {
   const [busy, setBusy] = useState(false);
   const [agree, setAgree] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  // the two doors: «خبير» and «محكّم». Same accounts behind both; the door decides the sign-up questions
+  // and which side (expertise or arbitration) opens first.
+  const [door, setDoorState] = useState<Door | "any" | null>(null);
+  const setDoor = (d: Door | "any" | null) => {
+    setDoorState(d);
+    try {
+      if (d) localStorage.setItem("co-door", d);
+      else localStorage.removeItem("co-door");
+    } catch {}
+  };
+  useEffect(() => {
+    try {
+      const d = localStorage.getItem("co-door");
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      if (d === "expert" || d === "arbitrator" || d === "any") setDoorState(d);
+    } catch {}
+  }, []);
+  const openSide = () => {
+    if (door === "expert" || door === "arbitrator")
+      document.cookie = `${MODE_COOKIE}=${door === "arbitrator" ? "arbitration" : "expertise"}; path=/; max-age=31536000; samesite=lax; secure`;
+  };
 
   // from the account menu: "add another account" (the current one stays saved on this device)
   const [adding, setAdding] = useState(false);
@@ -54,6 +76,7 @@ export default function LoginPage() {
       if (mode === "signin") {
         const { error } = await supabase.auth.signInWithPassword({ email: toAuthEmail(email), password });
         if (error) throw error;
+        openSide();
         router.replace("/");
         router.refresh();
         return;
@@ -65,8 +88,9 @@ export default function LoginPage() {
         if (!agree) throw new Error("يلزم الموافقة على شروط الاستخدام لإنشاء الحساب.");
         // the office details travel with the account; the first visit creates the office from them
         const f = new FormData(e.currentTarget as HTMLFormElement);
-        const office = Object.fromEntries(["name", "country", "specialty", "reg", "display"].map((k) => [k, String(f.get(k) ?? "").trim()]));
-        if (!office.name || !office.display) throw new Error("اكتب اسم المكتب واسم الخبير.");
+        const office = Object.fromEntries(["name", "country", "specialty", "reg", "display", "door", "also_arb", "also_exp", "profession", "arb_reg", "centers"].map((k) => [k, String(f.get(k) ?? "").trim()]));
+        if (!office.name || !office.display) throw new Error(office.door === "arbitrator" ? "اكتب اسم المكتب واسم المحكّم." : "اكتب اسم المكتب واسم الخبير.");
+        openSide();
         const { data, error } = await supabase.auth.signUp({
           email: email.toLowerCase(),
           password,
@@ -104,7 +128,7 @@ export default function LoginPage() {
     }
   }
 
-  const title = { signin: "تسجيل الدخول", signup: "إنشاء حساب", forgot: "استعادة كلمة المرور" }[mode];
+  const title = { signin: door === "expert" ? "دخول الخبراء" : door === "arbitrator" ? "دخول المحكّمين" : "تسجيل الدخول", signup: door === "arbitrator" ? "إنشاء حساب محكّم" : door === "expert" ? "إنشاء حساب خبير" : "إنشاء حساب", forgot: "استعادة كلمة المرور" }[mode];
 
   const sub = {
     signin: "أهلًا بعودتك. ادخل إلى مكتبك.",
@@ -120,9 +144,9 @@ export default function LoginPage() {
           <div className="mb-10 flex justify-center text-white lg:hidden">
             <LogoFull width={230} />
           </div>
-          <h1 className="text-2xl font-bold">{adding && mode === "signin" ? "إضافة حساب آخر" : title}</h1>
+          <h1 className="text-2xl font-bold">{adding && mode === "signin" ? "إضافة حساب آخر" : !door ? "اختر بوابتك" : title}</h1>
           <p className="mt-1.5 text-sm text-white/65 lg:text-neutral-600">
-            {adding && mode === "signin" ? "ادخل بالحساب الآخر، ويبقى حسابك الحالي محفوظًا في قائمة الحسابات." : sub}
+            {adding && mode === "signin" ? "ادخل بالحساب الآخر، ويبقى حسابك الحالي محفوظًا في قائمة الحسابات." : !door ? "منصة الخبرة القضائية والتحكيم" : sub}
           </p>
           {adding && (
             <Link href="/" className="mt-2 inline-block text-sm font-semibold underline-offset-4 hover:underline">
@@ -130,6 +154,15 @@ export default function LoginPage() {
             </Link>
           )}
 
+          {!door && !adding ? (
+            <Doors onPick={setDoor} />
+          ) : (
+          <>
+          {!adding && (
+            <button type="button" onClick={() => { setDoor(null); setMode("signin"); setMsg(null); }} className="mt-2 text-sm text-white/70 underline-offset-4 hover:underline lg:text-neutral-600">
+              → {door === "expert" ? "أنت في بوابة الخبراء" : door === "arbitrator" ? "أنت في بوابة المحكّمين" : "اختيار البوابة"}: تغيير
+            </button>
+          )}
           <form onSubmit={submit} noValidate className="mt-7 space-y-4">
             <label className="block">
               <span className="text-sm font-medium text-white/80 lg:text-neutral-700">{mode === "signin" ? "البريد الإلكتروني أو معرّف الدخول" : "البريد الإلكتروني"}</span>
@@ -177,7 +210,17 @@ export default function LoginPage() {
                 </label>
                 <div className="space-y-3 border-t border-line pt-3">
                   <b className="text-sm">بيانات المكتب</b>
-                  <OfficeFields />
+                  {door === "any" || !door ? (
+                    <div className="grid grid-cols-2 gap-2">
+                      {(["expert", "arbitrator"] as Door[]).map((d) => (
+                        <button key={d} type="button" onClick={() => setDoor(d)} className="rounded-lg border border-line px-3 py-2 text-sm font-semibold">
+                          {d === "expert" ? "أنا خبير" : "أنا محكّم"}
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <OfficeFields key={door} door={door} />
+                  )}
                 </div>
                 <TermsBox checked={agree} onChange={setAgree} />
               </>
@@ -211,6 +254,8 @@ export default function LoginPage() {
               </button>
             )}
           </div>
+          </>
+          )}
           <Link href="/guide" className="mt-6 block rounded-lg border border-white/20 p-2.5 text-center text-sm font-medium hover:underline lg:border-line">
             ما هي المنصة وكيف تعمل؟ دليل المستخدم بالصور ←
           </Link>
@@ -229,7 +274,7 @@ export default function LoginPage() {
         <div className="relative flex flex-col items-center">
           <LogoFull width={360} />
           <ul className="mt-14 space-y-4 text-[15px] text-white/85">
-            {["كل دعاوى المكتب وملفاتها في مكان واحد", "المواعيد والمهل والأمانات تحت عينك", "خطابات ومحاضر وحافظة مستندات بنقرة واحدة"].map((t) => (
+            {["كل دعاوى المكتب وملفات التحكيم في مكان واحد", "المواعيد والمهل القانونية تحت عينك", "خطابات ومحاضر وأوامر إجرائية بنقرة واحدة"].map((t) => (
               <li key={t} className="flex items-center gap-3">
                 <span className="grid size-6 shrink-0 place-items-center rounded-full border border-white/30 text-xs">✓</span>
                 {t}
@@ -240,5 +285,38 @@ export default function LoginPage() {
         <div dir="ltr" className="relative text-center text-xs tracking-[0.25em] text-white/45">CASE-ORDER.COM</div>
       </aside>
     </main>
+  );
+}
+
+// The first screen: two doors. Both lead to the same accounts; the door shapes the sign-up and opens its side first.
+function Doors({ onPick }: { onPick: (d: Door | "any") => void }) {
+  const card = (d: Door, title: string, sub: string, icon: React.ReactNode) => (
+    <button
+      type="button"
+      onClick={() => onPick(d)}
+      className="group flex flex-col items-center gap-3 rounded-2xl border border-white/25 bg-white/5 p-6 text-center transition hover:border-white hover:bg-white/10 lg:border-line lg:bg-white lg:hover:border-[#141414] lg:hover:bg-neutral-50"
+    >
+      <svg viewBox="0 0 24 24" width="44" height="44" aria-hidden="true">
+        <g fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+          {icon}
+        </g>
+      </svg>
+      <span className="text-xl font-bold">{title}</span>
+      <span className="text-sm text-white/65 lg:text-neutral-600">{sub}</span>
+    </button>
+  );
+  return (
+    <div className="mt-7 space-y-4">
+      <div className="grid grid-cols-2 gap-3">
+        {card("expert", "خبير", "الخبرة القضائية أمام المحاكم واللجان", <><path d="M4 21V9l8-5 8 5v12" /><path d="M9 21v-6h6v6M8 11h8" /></>)}
+        {card("arbitrator", "محكّم", "إدارة إجراءات التحكيم حتى الحكم", <><path d="M13.5 3.5l5 5M11 6l5 5M12.2 4.8 9 8l5 5 3.2-3.2" /><path d="M11.5 10.5 4 18a1.4 1.4 0 0 0 2 2l7.5-7.5" /><path d="M14 21h7" /></>)}
+      </div>
+      <p className="text-center text-sm text-white/65 lg:text-neutral-600">
+        من يمارس الاثنين يدخل من أي بوابة، ويتنقل بينهما داخل المنصة.{" "}
+        <button type="button" onClick={() => onPick("any")} className="font-semibold text-white underline-offset-4 hover:underline lg:text-[#141414]">
+          لديّ حساب: تسجيل الدخول
+        </button>
+      </p>
+    </div>
   );
 }

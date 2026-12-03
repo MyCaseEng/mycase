@@ -74,7 +74,15 @@ export const SPECIALTIES: { code: string; name: string; adj?: string; icon: Reac
     name: "خبرة أخرى",
     icon: <><path d="M12 4v16M8 20h8M5 7h14" /><path d="M5 7l-3 6a3 3 0 0 0 6 0zM19 7l-3 6a3 3 0 0 0 6 0z" /></>,
   },
+  // an office that only arbitrates: a gavel beside the basmala (not offered in the expertise list)
+  {
+    code: "arb",
+    name: "تحكيم",
+    icon: <><path d="M13.5 3.5l5 5M11 6l5 5M12.2 4.8 9 8l5 5 3.2-3.2" /><path d="M11.5 10.5 4 18a1.4 1.4 0 0 0 2 2l7.5-7.5" /><path d="M14 21h7" /></>,
+  },
 ];
+// the expertise fields offered when an office is created (arbitration is chosen by the «محكّم» door)
+export const EXPERTISE_FIELDS = () => SPECIALTIES.filter((s) => s.code !== "arb");
 export const DEFAULT_SPECIALTY = "eng";
 export const specialtyOf = (code?: string | null) =>
   SPECIALTIES.find((s) => s.code === code) ?? SPECIALTIES.find((s) => s.code === DEFAULT_SPECIALTY)!;
@@ -92,6 +100,7 @@ export function SpecialtyIcon({ code, size = 24, className }: { code?: string | 
 
 // «الخبير الهندسي / فلان» — the signature line of every letter and minutes
 export const signLine = (code: string | null | undefined, expert: string) => {
+  if (code === "arb") return `المحكّم / ${expert || "……………………"}`;
   const adj = specialtyOf(code).adj;
   return `الخبير${adj ? " " + adj : ""} / ${expert || "……………………"}`;
 };

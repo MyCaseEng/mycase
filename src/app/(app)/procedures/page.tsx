@@ -6,7 +6,7 @@ import ProcView from "./view";
 export default async function ProceduresPage({ searchParams }: PageProps<"/procedures">) {
   const ctx = await getCtx();
   const sp = await searchParams;
-  const cases = await listCases(ctx.officeId);
+  const cases = await listCases(ctx.officeId, "expertise");
   const sorted = cases.slice().sort((a, b) => Number(isDelivered(a)) - Number(isDelivered(b)));
   const wanted = typeof sp.case === "string" ? sp.case : "";
   const c = sorted.find((x) => x.id === wanted) ?? sorted.find((x) => !isDelivered(x)) ?? sorted[0];

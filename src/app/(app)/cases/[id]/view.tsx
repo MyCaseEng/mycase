@@ -201,7 +201,7 @@ function DataPanel({ c, canWrite }: { c: Case; canWrite: boolean }) {
   );
 }
 
-function SideCard({ title, ps, onEdit, canWrite }: { title: string; ps: Party[]; onEdit: (p: Party) => void; canWrite: boolean }) {
+export function SideCard({ title, ps, onEdit, canWrite }: { title: string; ps: Party[]; onEdit: (p: Party) => void; canWrite: boolean }) {
   return (
     <div className="rounded-xl border border-line bg-background/50 p-4">
       <div className="mb-2 text-xs font-semibold text-muted">{title}</div>
@@ -220,6 +220,7 @@ function SideCard({ title, ps, onEdit, canWrite }: { title: string; ps: Party[];
                 </button>
               )}
             </div>
+            {p.address && <div className="text-xs text-muted">{p.address}</div>}
             {(p.phone || p.email) && (
               <div className="text-xs text-muted" dir="ltr">
                 {[p.phone, p.email].filter(Boolean).join(" · ")}
@@ -263,7 +264,7 @@ function EditCaseModal({ c, onClose }: { c: Case; onClose: () => void }) {
   );
 }
 
-function PartyModal({ caseId, p, onClose }: { caseId: string; p: Party | null; onClose: () => void }) {
+export function PartyModal({ caseId, p, onClose, arb }: { caseId: string; p: Party | null; onClose: () => void; arb?: boolean }) {
   const [, start] = useTransition();
   const [res, action, pending] = useActionState<Res, FormData>(async (s, f) => {
     const r = await saveParty(caseId, p?.id ?? null, s, f);
@@ -275,7 +276,7 @@ function PartyModal({ caseId, p, onClose }: { caseId: string; p: Party | null; o
       <form action={action} className="grid gap-3 sm:grid-cols-2">
         <Field label="الصفة">
           <input name="role" list="allroles" required defaultValue={p?.role ?? ""} className={inputCls} />
-          <datalist id="allroles">{[...ROLES1, ...ROLES2, ...ROLES3].map((r) => <option key={r} value={r} />)}</datalist>
+          <datalist id="allroles">{(arb ? ["المحتكم", "المحتكم ضده", "طرف آخر"] : [...ROLES1, ...ROLES2, ...ROLES3]).map((r) => <option key={r} value={r} />)}</datalist>
         </Field>
         <Field label="النوع">
           <select name="kind" defaultValue={p?.kind ?? "شركة"} className={inputCls}>
@@ -294,6 +295,11 @@ function PartyModal({ caseId, p, onClose }: { caseId: string; p: Party | null; o
         <Field label="بريد الطرف">
           <input name="email" type="email" dir="ltr" defaultValue={p?.email ?? ""} className={inputCls + " text-right"} />
         </Field>
+        {arb && (
+          <Field label="العنوان (تُرسل إليه الإخطارات، ويُذكر في الحكم)" wide>
+            <input name="address" defaultValue={p?.address ?? ""} className={inputCls} />
+          </Field>
+        )}
         <Field label="المحامي أو مكتب المحاماة" wide>
           <input name="lawyer" defaultValue={p?.lawyer ?? ""} className={inputCls} />
         </Field>
@@ -479,7 +485,7 @@ function EventModal({ c, e, onClose }: { c: Case; e: Ev | null; onClose: () => v
 }
 
 /* ---------------- الفريق ---------------- */
-function TeamPanel({ c, members, canWrite }: { c: Case; members: Member[]; canWrite: boolean }) {
+export function TeamPanel({ c, members, canWrite }: { c: Case; members: Member[]; canWrite: boolean }) {
   const [edit, setEdit] = useState(false);
   const staff = members.filter((m) => m.is_active && m.role !== "admin");
   const nm = (id: string) => members.find((m) => m.user_id === id)?.display_name ?? "—";
@@ -552,7 +558,7 @@ function DeliverButton({ c, delivered }: { c: Case; delivered: boolean }) {
 }
 
 /* ---------------- سجل الملاحظات ---------------- */
-function NotesPanel({ c, notes, members, canWrite }: { c: Case; notes: Note[]; members: Member[]; canWrite: boolean }) {
+export function NotesPanel({ c, notes, members, canWrite }: { c: Case; notes: Note[]; members: Member[]; canWrite: boolean }) {
   const [, start] = useTransition();
   const [res, action, pending] = useActionState<Res, FormData>((s, f) => addNote(c.id, s, f), null);
   const nm = (id: string | null) => members.find((m) => m.user_id === id)?.display_name ?? "";

@@ -20,7 +20,7 @@ export type RefRow = {
   cancelled: boolean;
 };
 
-export default function RefsView({ rows, cases, canWrite }: { rows: RefRow[]; cases: { id: string; label: string }[]; canWrite: boolean }) {
+export default function RefsView({ rows, cases, canWrite, cats = REG_CATS, allCats = REG_CATS }: { rows: RefRow[]; cases: { id: string; label: string }[]; canWrite: boolean; cats?: [string, string][]; allCats?: [string, string][] }) {
   const years = [...new Set(rows.map((r) => r.year))].sort((a, b) => b - a);
   const [year, setYear] = useState<number | "">(years[0] ?? "");
   const [cat, setCat] = useState("");
@@ -51,7 +51,7 @@ export default function RefsView({ rows, cases, canWrite }: { rows: RefRow[]; ca
         <form action={action} className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-white p-4">
           <b className="text-sm">إصدار رقم جديد:</b>
           <select name="category" className="rounded-lg border border-line px-3 py-2 text-sm">
-            {REG_CATS.map(([k]) => (
+            {allCats.map(([k]) => (
               <option key={k}>{k}</option>
             ))}
           </select>
@@ -80,7 +80,7 @@ export default function RefsView({ rows, cases, canWrite }: { rows: RefRow[]; ca
         </select>
         <select value={cat} onChange={(e) => setCat(e.target.value)} className="rounded-lg border border-line bg-white px-3 py-2">
           <option value="">كل الأنواع</option>
-          {REG_CATS.map(([k]) => (
+          {cats.map(([k]) => (
             <option key={k}>{k}</option>
           ))}
         </select>

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getCtx } from "@/lib/office";
-import { listCases, listMembers, isDelivered, nextHearing, lastHearing, sideOf, getOfficeInfo, paidOf } from "@/lib/cases";
+import { listCases, listMembers, isDelivered, nextHearing, lastHearing, sideOf, getOfficeInfo, paidOf, loadArbOffice } from "@/lib/cases";
+import ArbList from "./arb-list";
 import { arTime } from "@/lib/docs";
 import { countryName, themeOf } from "@/lib/countries";
 import { normCaseNo, srcOf, srcLabel, fmtD, dayDiff, normRole, todayStr } from "@/lib/format";
@@ -8,7 +9,11 @@ import CasesTable, { type Row } from "./table";
 
 export default async function CasesPage() {
   const ctx = await getCtx();
-  const [cases, members, office] = await Promise.all([listCases(ctx.officeId), listMembers(ctx.officeId), getOfficeInfo(ctx.officeId)]);
+  if (ctx.mode === "arbitration") {
+    const [arbCases, arb] = await Promise.all([listCases(ctx.officeId, "arbitration"), loadArbOffice(ctx.officeId)]);
+    return <ArbList cases={arbCases} arbOf={arb.arbOf} itemsOf={arb.itemsOf} canWrite={ctx.role !== "viewer"} ready={arb.ready} />;
+  }
+  const [cases, members, office] = await Promise.all([listCases(ctx.officeId, "expertise"), listMembers(ctx.officeId), getOfficeInfo(ctx.officeId)]);
   const t = todayStr();
   // the case team lists staff only: the expert does the expertise himself and is never shown as a team member
   const name = new Map(members.filter((m) => m.role !== "admin").map((m) => [m.user_id, m.short_name || m.display_name]));

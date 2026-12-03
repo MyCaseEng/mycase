@@ -90,11 +90,14 @@ export async function addStaff(_: StaffResult, form: FormData): Promise<StaffRes
   const admin = createAdminClient();
   if (!admin) return { ok: false, text: NO_KEY };
 
-  const { data: o } = await admin.from("offices").select("country, expert_reg, login_code").eq("id", ctx.officeId).single();
+  let { data: o } = await admin.from("offices").select("country, expert_reg, arb_reg, login_code").eq("id", ctx.officeId).single();
+  if (!o) ({ data: o } = await admin.from("offices").select("country, expert_reg, login_code").eq("id", ctx.officeId).single());
   let code = o?.login_code as string | null;
   if (!code) {
-    code = officeLoginCode(o?.country, o?.expert_reg);
-    if (!code) return { ok: false, text: "أدخل رقم قيد الخبير من «الإعدادات» أولًا، فمنه يتكوّن رمز مكتبك." };
+    // from the expert's number; an arbitrator without one: from his arbitrators-registry number, else a generated code
+    const arbReg = (o as { arb_reg?: string | null } | null)?.arb_reg;
+    code = officeLoginCode(o?.country, o?.expert_reg) || officeLoginCode(o?.country, arbReg ? "m" + arbReg : "") || officeLoginCode(o?.country, "m" + String(Math.floor(1000 + Math.random() * 9000)));
+    if (!code) return { ok: false, text: "أدخل رقم القيد من «الإعدادات» أولًا، فمنه يتكوّن رمز مكتبك." };
     const { error } = await admin.from("offices").update({ login_code: code }).eq("id", ctx.officeId);
     if (error) return { ok: false, text: error.code === "23505" ? "رمز المكتب مستخدم في مكتب آخر. تأكد من رقم القيد أو تواصل مع الدعم." : error.message };
   }

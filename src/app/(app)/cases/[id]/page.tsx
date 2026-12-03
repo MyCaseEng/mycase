@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 import { getCtx } from "@/lib/office";
-import { getCase, listMembers, listNotes, listLetters, listRefs, listProcRows, getOfficeInfo, listBundle } from "@/lib/cases";
+import { getCase, listMembers, listNotes, listLetters, listRefs, listProcRows, getOfficeInfo, listBundle, kindOf, loadArb, listCases } from "@/lib/cases";
+import { ARB_DEFAULT } from "@/lib/arb";
+import ArbView from "./arb/arb-view";
 import { getSettings } from "@/lib/settings";
 import { caseAlerts, LEVEL_ORDER } from "@/lib/alerts";
 import { createClient } from "@/lib/supabase/server";
@@ -22,6 +24,25 @@ export default async function CasePage({ params }: PageProps<"/cases/[id]">) {
     listBundle(id),
   ]);
   if (!c) notFound();
+  if (kindOf(c) === "arbitration") {
+    const [{ arb, items }, allCases] = await Promise.all([loadArb(id), listCases(ctx.officeId)]);
+    return (
+      <ArbView
+        c={c}
+        a={arb ?? { ...ARB_DEFAULT, case_id: id }}
+        items={items}
+        members={members}
+        notes={notes}
+        refs={refs}
+        prefix={settings.refPrefix}
+        office={office}
+        canWrite={ctx.role !== "viewer" && !!arb}
+        canAssign={(ctx.role === "admin" || ctx.role === "manager") && !!arb}
+        isExpert={ctx.role === "admin"}
+        allCases={allCases}
+      />
+    );
+  }
   const supabase = await createClient();
   const { data: snoozes } = await supabase.from("alert_snoozes").select("case_id, alert_key, until").eq("case_id", id);
   const alerts = caseAlerts(c, letters, snoozes ?? []).sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level]);

@@ -31,6 +31,27 @@ async function saveOffice(_: unknown, form: FormData): Promise<{ ok: boolean; te
     })
     .eq("id", ctx.officeId);
   if (error) return { ok: false, text: "تعذّر الحفظ: " + error.message };
+  // what the office practises, and the arbitrator's details (update 0032). An activity that still has files cannot be removed.
+  if (form.has("act_box")) {
+    const acts = (["expertise", "arbitration"] as const).filter((a) => form.get("act_" + a) === "on");
+    if (!acts.length) return { ok: false, text: "اختر نشاطاً واحداً على الأقل: الخبرة أو التحكيم." };
+    const removed = ctx.activities.filter((a) => !(acts as readonly string[]).includes(a));
+    for (const a of removed) {
+      const { count } = await supabase.from("cases").select("id", { count: "exact", head: true }).eq("office_id", ctx.officeId).eq("kind", a).is("deleted_at", null);
+      if ((count ?? 0) > 0) return { ok: false, text: `لا يمكن إلغاء ${a === "arbitration" ? "التحكيم" : "الخبرة"} وفيه ملفات قائمة.` };
+    }
+    const { error: e2 } = await supabase
+      .from("offices")
+      .update({
+        activities: acts,
+        arb_profession: String(form.get("arb_profession") || "").trim() || null,
+        arb_reg: String(form.get("arb_reg") || "").trim() || null,
+        arb_centers: String(form.get("arb_centers") || "").trim() || null,
+      })
+      .eq("id", ctx.officeId);
+    if (e2) return { ok: false, text: /activities|arb_/.test(e2.message) ? "يلزم تشغيل تحديث قاعدة البيانات 0032 أولاً لتفعيل التحكيم." : "تعذّر الحفظ: " + e2.message };
+    if (removed.length || acts.length !== ctx.activities.length) await supabase.from("activity").insert({ office_id: ctx.officeId, action: "تعديل نشاط المكتب", detail: { name: acts.map((a) => (a === "arbitration" ? "تحكيم" : "خبرة")).join(" و") } });
+  }
   revalidatePath("/", "layout"); // the office name is in the letterhead of every page
   return { ok: true, text: "تم الحفظ" };
 }
@@ -133,6 +154,33 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
             {specialtyOf(office?.specialty).name}
           </div>
         </div>
+        <fieldset className="rounded-lg border border-line p-3">
+          <legend className="px-1 text-sm text-muted">نشاط المكتب</legend>
+          <input type="hidden" name="act_box" value="1" />
+          <div className="flex flex-wrap gap-5">
+            {(["expertise", "arbitration"] as const).map((a) => (
+              <label key={a} className="flex items-center gap-2">
+                <input type="checkbox" name={"act_" + a} defaultChecked={ctx.activities.includes(a)} disabled={!isAdmin} className="size-4 accent-[var(--brand)]" />
+                {a === "expertise" ? "الخبرة القضائية" : "التحكيم"}
+              </label>
+            ))}
+          </div>
+          <p className="mt-1 text-xs text-muted">من يمارس الاثنين يتنقل بينهما من مفتاح «الخبرة | التحكيم» أعلى الصفحة.</p>
+          <div className="mt-3 grid gap-3 sm:grid-cols-3">
+            <label className="block">
+              <span className="text-sm text-muted">صفة المحكّم المهنية</span>
+              <input name="arb_profession" defaultValue={(office as { arb_profession?: string } | null)?.arb_profession ?? ""} disabled={!isAdmin} placeholder="مثل: مهندس، محامٍ" className="mt-1 w-full rounded-lg border border-line px-3 py-2 disabled:bg-background" />
+            </label>
+            <label className="block">
+              <span className="text-sm text-muted">رقم القيد في جدول المحكّمين</span>
+              <input name="arb_reg" defaultValue={(office as { arb_reg?: string } | null)?.arb_reg ?? ""} disabled={!isAdmin} className="mt-1 w-full rounded-lg border border-line px-3 py-2 disabled:bg-background" />
+            </label>
+            <label className="block">
+              <span className="text-sm text-muted">مراكز التحكيم المدرج فيها</span>
+              <input name="arb_centers" defaultValue={(office as { arb_centers?: string } | null)?.arb_centers ?? ""} disabled={!isAdmin} className="mt-1 w-full rounded-lg border border-line px-3 py-2 disabled:bg-background" />
+            </label>
+          </div>
+        </fieldset>
         <label className="block">
           <span className="text-sm text-muted">عنوان المكتب (يُطبع في الترويسة، وفي المحاضر إذا كان الموعد في مقر المكتب)</span>
           <input name="address" defaultValue={office?.address ?? ""} disabled={!isAdmin} className="mt-1 w-full rounded-lg border border-line px-3 py-2 disabled:bg-background" />

@@ -34,9 +34,13 @@ const ITEMS = [
   { href: "/help", label: "دليل المستخدم" },
 ];
 
-export default function Nav({ onNavigate, horizontal, owner }: { onNavigate?: () => void; horizontal?: boolean; owner?: boolean }) {
+// the arbitration side has no court-mandate procedures, and its cases are «ملفات التحكيم»
+const ARB_ITEMS = ITEMS.filter((it) => it.href !== "/procedures").map((it) => (it.href === "/cases" ? { ...it, label: "ملفات التحكيم" } : it));
+
+export default function Nav({ onNavigate, horizontal, owner, mode }: { onNavigate?: () => void; horizontal?: boolean; owner?: boolean; mode?: string }) {
   const path = usePathname();
-  const items = owner ? [...ITEMS, { href: "/platform", label: "لوحة المنصة" }] : ITEMS;
+  const base = mode === "arbitration" ? ARB_ITEMS : ITEMS;
+  const items = owner ? [...base, { href: "/platform", label: "لوحة المنصة" }] : base;
   return (
     <nav className={horizontal ? "flex flex-nowrap items-stretch" : "flex flex-col gap-1"}>
       {items.map((it) => {

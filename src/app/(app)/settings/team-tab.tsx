@@ -1,5 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
-import { getCtx, ROLE_LABEL, type Role } from "@/lib/office";
+import { getCtx, ROLE_LABEL, roleLabel, type Role } from "@/lib/office";
 import { StaffForm, MemberControls, CancelInvite, ResetPassword } from "./team-forms";
 import { officeLoginCode } from "@/lib/staff";
 
@@ -33,7 +33,7 @@ export default async function TeamTab() {
                       <span dir="ltr" className="font-mono text-ink">{m.login}</span> ·{" "}
                     </>
                   )}
-                  {ROLE_LABEL[m.role as Role]}
+                  {roleLabel(m.role as Role, ctx.activities)}
                   {m.user_id === ctx.userId ? " · أنت" : ""}
                   {m.is_active ? "" : " · موقوف"}
                 </div>

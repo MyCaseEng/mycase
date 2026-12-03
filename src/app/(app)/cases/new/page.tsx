@@ -2,9 +2,18 @@ import { getCtx } from "@/lib/office";
 import { listCases } from "@/lib/cases";
 import { normCaseNo } from "@/lib/format";
 import NewCase from "./new-case";
+import ArbNew from "./arb-new";
+import { nextArbNo } from "../arb-actions";
 
 export default async function NewCasePage() {
   const ctx = await getCtx();
+  if (ctx.mode === "arbitration")
+    return (
+      <div className="max-w-4xl space-y-5">
+        <h1 className="text-2xl font-bold">قيد طلب تحكيم</h1>
+        <ArbNew suggested={await nextArbNo()} />
+      </div>
+    );
   const cases = await listCases(ctx.officeId);
   // for duplicate detection on import: case number + party names of existing cases
   const existing = cases.map((c) => ({

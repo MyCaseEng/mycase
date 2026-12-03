@@ -9,13 +9,13 @@ import { issueFromForm, setRefStatus, type IssueRes } from "../../refs/actions";
 const panel = "rounded-2xl border border-line bg-white p-5";
 
 // Every reference number issued for this case: minutes, letters, reports.
-export default function ArchivePanel({ c, refs, members, prefix, canWrite }: { c: Case; refs: Ref[]; members: Member[]; prefix: string; canWrite: boolean }) {
+export default function ArchivePanel({ c, refs, members, prefix, canWrite, cats = REG_CATS, title = "أرشيف الدعوى" }: { c: Case; refs: Ref[]; members: Member[]; prefix: string; canWrite: boolean; cats?: [string, string][]; title?: string }) {
   const [res, action, pending] = useActionState<IssueRes, FormData>(issueFromForm, null);
   const [, start] = useTransition();
   const nm = (id: string | null) => members.find((m) => m.user_id === id)?.display_name ?? "";
   return (
     <section className={panel}>
-      <h2 className="mb-3 font-semibold">أرشيف الدعوى</h2>
+      <h2 className="mb-3 font-semibold">{title}</h2>
       {!refs.length ? (
         <p className="mb-3 text-sm text-muted">لم يصدر أي رقم مرجعي لهذه الدعوى بعد.</p>
       ) : (
@@ -57,7 +57,7 @@ export default function ArchivePanel({ c, refs, members, prefix, canWrite }: { c
         <form action={action} className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
           <input type="hidden" name="case_id" value={c.id} />
           <select name="category" className="rounded-lg border border-line px-3 py-2 text-sm">
-            {REG_CATS.map(([k]) => (
+            {cats.map(([k]) => (
               <option key={k}>{k}</option>
             ))}
           </select>

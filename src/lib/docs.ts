@@ -233,7 +233,7 @@ export function caseDocs(c: Case, letters: QLetter[], refs: Ref[]): DocItem[] {
 
 /* ---------------- template variables for each document ---------------- */
 // the office as printed on documents (letterhead, signature, currency)
-export type OfficeInfo = { expertName: string; address: string; name?: string; country?: string; specialty?: string; reg?: string; phone?: string; email?: string };
+export type OfficeInfo = { expertName: string; address: string; name?: string; country?: string; specialty?: string; reg?: string; phone?: string; email?: string; arbReg?: string; profession?: string; activities?: string[] };
 
 export function qLetterVars(c: Case, l: QLetter, ref: string, office: OfficeInfo) {
   const p = c.parties.find((x) => x.id === l.party_id);

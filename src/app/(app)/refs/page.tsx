@@ -1,7 +1,8 @@
 import { getCtx } from "@/lib/office";
 import { listRefs, listMembers, listCases } from "@/lib/cases";
 import { getSettings } from "@/lib/settings";
-import { refText } from "@/lib/refs";
+import { refText, REG_CATS } from "@/lib/refs";
+import { ARB_CATS } from "@/lib/arb";
 import { normCaseNo } from "@/lib/format";
 import RefsView, { type RefRow } from "./view";
 
@@ -34,7 +35,13 @@ export default async function RefsPage() {
   return (
     <div className="space-y-5">
       <h1 className="text-2xl font-bold">سجل الأرقام المرجعية</h1>
-      <RefsView rows={rows} cases={caseOptions} canWrite={ctx.role !== "viewer"} />
+      <RefsView
+        rows={rows}
+        cases={caseOptions}
+        canWrite={ctx.role !== "viewer"}
+        cats={ctx.mode === "arbitration" ? ARB_CATS : REG_CATS}
+        allCats={ctx.activities.length > 1 ? [...REG_CATS, ...ARB_CATS.filter(([k]) => !REG_CATS.some(([r]) => r === k))] : ctx.mode === "arbitration" ? ARB_CATS : REG_CATS}
+      />
     </div>
   );
 }

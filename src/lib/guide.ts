@@ -1,10 +1,11 @@
 // The user guide: short tasks, each with its own page and a focused picture whose numbers match its steps.
 // One source read by: the guide index, the task page, the "Start here" help window, and the pictures script (scripts/guide-shots.py).
-export type Stage = "start" | "daily" | "report";
+export type Stage = "start" | "daily" | "report" | "arbitration";
 export type IconName = "help" | "flag" | "user-plus" | "users" | "building" | "list" | "file" | "home" | "chart" | "plus" | "search" | "note" | "check" | "clock" | "calendar" | "coins" | "upload" | "folder" | "send" | "hash";
 export type Shot = {
   path: string; clip: string; maxH?: number;
   fill?: [string, string][]; select?: [string, string | number][]; open?: string[]; click?: string[];
+  mode?: "arbitration"; // the picture is taken on the arbitration side
   marks: string[];
 };
 export type GuideTask = { id: string; stage: Stage; icon: IconName; title: string; who: string; intro: string; steps: string[]; notes?: string[]; href?: string; open?: string; shot: Shot };
@@ -13,12 +14,14 @@ export const STAGES: { id: Stage; n: number; title: string; who: string }[] = [
   { id: "start", n: 1, title: "البداية", who: "لمدير المكتب، مرة واحدة" },
   { id: "daily", n: 2, title: "العمل اليومي", who: "للفريق، كل يوم" },
   { id: "report", n: 3, title: "التقرير والتسليم", who: "عند إعداد التقرير وإيداعه" },
+  { id: "arbitration", n: 4, title: "التحكيم", who: "للمحكّم وأمين سر الهيئة" },
 ];
 export const guideImg = (id: string) => `/guide/${id}.webp`;
 
 // the demo cases the pictures are taken from (fake data only)
 const C1 = "/cases/00000000-0000-4000-8000-0000000000c1";
 const SAMPLE = "/cases/00000000-0000-4000-8000-0000000000c6";
+const ARB = "/cases/00000000-0000-4000-8000-0000000000a1";
 const sec = (h: string) => `section:has(h2:has-text("${h}"))`;
 const frm = (h: string) => `form:has(h2:has-text("${h}"))`;
 const CARD = 'h1:has-text("بيانات الدعوى والأطراف") >> xpath=../..';
@@ -420,5 +423,62 @@ export const GUIDE: GuideTask[] = [
       path: "/refs", clip: "main", maxH: 1000,
       marks: ["select[name=category]", "select[name=case_id]", "^input[name=title]", '^main button:has-text("إصدار") >> nth=0', 'main select >> nth=2', 'input[placeholder^="بحث بالرقم"]', 'button:has-text("إلغاء") >> nth=0'],
     },
+  },
+  // ===== التحكيم =====
+  {
+    id: "arb-doors", stage: "arbitration", icon: "flag", title: "بوابتا الخبير والمحكّم", who: "الجميع", href: "/login", open: "صفحة الدخول",
+    intro: "أول ما يظهر في case-order.com بابان. الحسابات واحدة خلفهما، والباب يحدد أسئلة إنشاء المكتب والجهة التي تُفتح أولاً:",
+    steps: [
+      "«خبير»: إنشاء مكتب خبرة كما هو، وفي آخره سؤال «هل تمارس التحكيم أيضاً؟».",
+      "«محكّم»: محامٍ أو مهندس أو محاسب أو غيرهم، دون رقم قيد خبير، وفيه سؤال «هل أنت أيضاً خبير مقيّد؟».",
+    ],
+    notes: ["من يمارس الاثنين يجد أعلى الصفحة مفتاح «الخبرة | التحكيم»: لكل جهة صفحتها الرئيسية وملفاتها وتنبيهاتها، والحساب والفريق والبريد والاشتراك واحدة."],
+    shot: { path: "/login", clip: "main section > div", maxH: 640, marks: ['button:has-text("خبير") >> nth=0', 'button:has-text("محكّم") >> nth=0'] },
+  },
+  {
+    id: "arb-new", stage: "arbitration", icon: "plus", title: "قيد طلب تحكيم وفحص التعارض", who: "المحكّم أو أمين السر", href: "/cases/new", open: "ملفات التحكيم ‹ طلب تحكيم جديد",
+    intro: "من جهة «التحكيم» ← «ملفات التحكيم» ← «طلب تحكيم جديد»:",
+    steps: [
+      "الأطراف ووكلاؤهم: المحتكم والمحتكم ضده، طرف في كل سطر.",
+      "«افحص الآن»: يبحث في كل دعاوى المكتب، خبرةً وتحكيماً، عن الأسماء نفسها، ثم تؤكد أنك راجعت النتيجة.",
+      "التحكيم واتفاقه: حر أو مؤسسي، وعدد المحكّمين وصفتك، وتاريخ تسلّم المحتكم ضده الطلب (منه تبدأ الإجراءات — المادة 21)، ونص اتفاق التحكيم.",
+    ],
+    notes: ["النص الكامل لاتفاق التحكيم يُرفق بالحكم (المادة 31(3)) وبطلب التنفيذ (المادة 34(2))، فاحفظه كما ورد."],
+    shot: { path: "/cases/new", mode: "arbitration", clip: "main form", maxH: 900, fill: [["textarea[name=claimants]", "شركة الرؤية للواجهات"], ["textarea[name=respondents]", "شركة الأمل للمقاولات"]], marks: ["textarea[name=claimants]", 'button:has-text("افحص الآن")', "select[name=arb_type]"] },
+  },
+  {
+    id: "arb-file", stage: "arbitration", icon: "chart", title: "ملف التحكيم: المراحل والتنبيهات", who: "الجميع", href: "/cases", open: "ملفات التحكيم",
+    intro: "صفحة كل ملف تبدأ بثلاثة أشياء:",
+    steps: [
+      "مهلة إصدار الحكم: تُحسب من اتفاق الأطراف، أو شهراً من إقفال باب المرافعة، مع التمديد وأيام الوقف (المادة 31(5)).",
+      "مراحل التحكيم الاثنتا عشرة: تُعلَّم وحدها من بيانات الملف، والمرحلة الحالية بارزة.",
+      "التنبيهات: كل ما قد يُعرّض الحكم للبطلان، كإخطار ناقص أو مذكرة لم تصل نسختها للطرف الآخر، باللون الأحمر.",
+    ],
+    shot: { path: ARB, mode: "arbitration", clip: sec("مراحل التحكيم"), maxH: 520, marks: [sec("مراحل التحكيم") + " li >> nth=0", sec("مراحل التحكيم") + " li.border-brand"] },
+  },
+  {
+    id: "arb-notices", stage: "arbitration", icon: "send", title: "الإخطارات والمذكرات: حماية الحكم", who: "أمين السر", href: "/cases", open: "ملف التحكيم",
+    intro: "من أسباب بطلان الحكم ألا يُخطر طرف إخطاراً صحيحاً، أو ألا يتمكن من عرض دفاعه (المادة 33(2)(ب)). لذلك:",
+    steps: [
+      "سجّل كل إخطار: لمن، ومتى، وبأي وسيلة، ودليل الاستلام. وبجانب كل جلسة وأمر إجرائي زر «سجّل: أُخطر الطرفان».",
+      "سجّل كل مذكرة، وعلّم «أُرسلت نسخة للطرف الآخر»، وحدّد مهلة رده (المادتان 18 و24(5)).",
+    ],
+    shot: { path: ARB, mode: "arbitration", clip: sec("سجل الإخطارات"), maxH: 600, marks: [sec("سجل الإخطارات") + " li >> nth=0", '^' + sec("سجل الإخطارات") + ' button:has-text("+ إخطار")'] },
+  },
+  {
+    id: "arb-award", stage: "arbitration", icon: "check", title: "إقفال المرافعة وقائمة التحقق قبل الحكم", who: "المحكّم", href: "/cases", open: "ملف التحكيم",
+    intro: "في قسم «إقفال المرافعة وإصدار الحكم»:",
+    steps: [
+      "آخر موعد لإصدار الحكم وأساس حسابه.",
+      "تواريخ الإقفال والتمديد والصدور والتسليم والإيداع: الحكم يُسلَّم لكل طرف خلال 15 يوماً (المادة 31(8))، ونسخته الإلكترونية للوزارة خلال أسبوعين (المادة 31(11)).",
+      "قائمة التحقق: بيانات الحكم الإلزامية وأسباب البطلان، وما تتحقق منه المنصة تلقائياً من السجلات.",
+    ],
+    shot: { path: ARB, mode: "arbitration", clip: sec("إقفال المرافعة وإصدار الحكم"), maxH: 900, marks: [sec("إقفال المرافعة وإصدار الحكم") + " .bg-background >> nth=0", "input[name=closed_at]", sec("إقفال المرافعة وإصدار الحكم") + " ul li >> nth=0"] },
+  },
+  {
+    id: "arb-docs", stage: "arbitration", icon: "file", title: "نماذج المحكّم", who: "المحكّم أو أمين السر", href: "/cases", open: "ملف التحكيم",
+    intro: "أربعة عشر نموذجاً تُملأ من بيانات الملف: القبول والإفصاح، والإخطارات، والدعوة للاجتماع التمهيدي ومحضره، والأوامر الإجرائية، ووثيقة المهمة، وإخطار الجلسات ومحاضرها، وطلب مقدّم الأتعاب، وتعيين الخبير، وإقفال المرافعة، والحكم، وتسليمه، والتصحيح والتفسير.",
+    steps: ["اختر النموذج، ثم المخاطَب أو الجلسة أو الأمر المعني.", "«معاينة وتعديل»: تعدّل أي فقرة، ثم تُصدر رقماً مرجعياً وتنزّل ملف Word."],
+    shot: { path: ARB, mode: "arbitration", clip: sec("مستندات ونماذج المحكّم"), maxH: 700, marks: ['#docs button:has-text("قبول المهمة") >> nth=0', '#docs button:has-text("حكم التحكيم") >> nth=0'] },
   },
 ];

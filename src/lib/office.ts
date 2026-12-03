@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
-import { OFFICE_COOKIE } from "@/lib/office-cookie";
+import { OFFICE_COOKIE, MODE_COOKIE, type Mode } from "@/lib/office-cookie";
 import { createClient } from "@/lib/supabase/server";
 import { TERMS_VERSION } from "@/lib/terms";
 import { isStaffEmail } from "@/lib/staff";
@@ -24,6 +24,8 @@ export type Ctx = {
   exploring: boolean; // first 24 hours, before that choice
   officeAgeDays: number;
   offices: { id: string; name: string }[]; // every office this account belongs to (for the office switcher)
+  activities: Mode[]; // what the office practises (update 0032; before it: expertise)
+  mode: Mode; // the side open now (an office with both switches between them)
 };
 
 
@@ -36,11 +38,13 @@ export const getCtx = cache(async (): Promise<Ctx> => {
   const claims = cl?.claims as { sub?: string; email?: string; user_metadata?: { terms_version?: string; must_change?: boolean } } | undefined;
   if (!claims?.sub) redirect("/login");
   const userId = claims.sub;
-  const chosen = (await cookies()).get(OFFICE_COOKIE)?.value;
+  const jar = await cookies();
+  const chosen = jar.get(OFFICE_COOKIE)?.value;
+  const wantMode = jar.get(MODE_COOKIE)?.value;
   const findMembers = () =>
     supabase
       .from("members")
-      .select("*, offices(name, created_at)")
+      .select("*, offices(*)")
       .eq("user_id", userId)
       .eq("is_active", true)
       .order("created_at");
@@ -71,7 +75,9 @@ export const getCtx = cache(async (): Promise<Ctx> => {
     const { data: owner } = await supabase.rpc("is_platform_admin");
     redirect(owner ? "/platform" : "/welcome");
   }
-  const office = m.offices as unknown as { name: string; created_at: string } | null;
+  const office = m.offices as unknown as { name: string; created_at: string; activities?: string[] | null } | null;
+  const activities = ((office?.activities?.length ? office.activities : ["expertise"]) as Mode[]).filter((x) => x === "expertise" || x === "arbitration");
+  const mode: Mode = activities.includes(wantMode as Mode) ? (wantMode as Mode) : activities[0] ?? "expertise";
   const { data: sr, error: se } = await supabase.from("subscriptions").select("*").eq("office_id", m.office_id).maybeSingle();
   // trial_started comes with update 0025: before it, nobody is asked to choose
   const notChosen = !se && !!sr && "trial_started" in sr && !sr.trial_started && !sr.paid_until;
@@ -94,7 +100,13 @@ export const getCtx = cache(async (): Promise<Ctx> => {
     offices: all
       .filter((x) => x.offices)
       .map((x) => ({ id: x.office_id as string, name: (x.offices as unknown as { name: string }).name })),
+    activities: activities.length ? activities : ["expertise"],
+    mode,
   };
 });
 
 export const ROLE_LABEL: Record<Role, string> = { admin: "الخبير", manager: "مدير المكتب", member: "موظف", viewer: "موظف" };
+// the office owner's title follows what the office practises
+export const ownerTitle = (activities: string[]) =>
+  activities.includes("expertise") && activities.includes("arbitration") ? "الخبير المحكّم" : activities.includes("arbitration") ? "المحكّم" : "الخبير";
+export const roleLabel = (role: Role, activities: string[]) => (role === "admin" ? ownerTitle(activities) : ROLE_LABEL[role]);

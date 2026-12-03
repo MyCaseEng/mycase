@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getCtx } from "@/lib/office";
-import { loadBoard, loadLastActivity, caseLabel, sideOf, isDelivered, type Case } from "@/lib/cases";
+import { loadBoard, loadLastActivity, loadArbOffice, caseLabel, sideOf, isDelivered, type Case } from "@/lib/cases";
+import { arbAlerts } from "@/lib/arb";
 import { homeAlerts } from "@/lib/home-alerts";
 import { fmtD, todayStr, normCaseNo } from "@/lib/format";
 
@@ -9,29 +10,34 @@ const wd = (d: string) => WEEKDAY[new Date(d + "T00:00:00Z").getUTCDay()];
 const TYPE_TONE: Record<string, string> = {
   اجتماع: "bg-gold-soft text-gold",
   معاينة: "bg-emerald-50 text-emerald-800",
+  "اجتماع تمهيدي": "bg-gold-soft text-gold",
+  "جلسة استماع": "bg-brand-soft text-brand",
+  مداولة: "bg-slate-100 text-slate-700",
 };
+const TODAY_TYPES = { expertise: ["اجتماع", "معاينة"], arbitration: ["اجتماع تمهيدي", "جلسة استماع", "معاينة", "مداولة"] };
 
 // Home: the office in three numbers (active + delivered = total), then today's work:
 // the meetings and inspections scheduled for today, in time order.
 export default async function Home() {
   const ctx = await getCtx();
-  const [{ cases, lettersOf }, lastAct] = await Promise.all([loadBoard(ctx.officeId), loadLastActivity(ctx.officeId)]);
+  const arbMode = ctx.mode === "arbitration";
+  const [{ cases, lettersOf }, lastAct, arb] = await Promise.all([loadBoard(ctx.officeId, ctx.mode), loadLastActivity(ctx.officeId), arbMode ? loadArbOffice(ctx.officeId) : Promise.resolve(null)]);
   const t = todayStr();
   const real = cases.filter((c) => !c.is_sample);
   const counted = real.length ? real : cases; // a new office only has the sample case
-  const delivered = counted.filter(isDelivered).length;
+  const delivered = counted.filter((c) => (arb ? !!arb.arbOf(c.id)?.award_date || !!arb.arbOf(c.id)?.archived_at : isDelivered(c))).length;
   const activeN = counted.length - delivered;
   const label = (c: Case) => caseLabel({ ...c, case_no: c.case_no ? normCaseNo(c.case_no) : null });
   const who = (c: Case) => sideOf(c, 1)[0]?.name ?? "";
 
   // today's work: meetings and inspections scheduled for today, in time order (untimed ones last)
   const notes = cases
-    .flatMap((c) => c.events.filter((e) => e.date === t && (e.type === "اجتماع" || e.type === "معاينة")).map((e) => ({ key: e.id, c, type: e.type, time: e.time, place: e.place ?? null })))
+    .flatMap((c) => c.events.filter((e) => e.date === t && TODAY_TYPES[ctx.mode].includes(e.type)).map((e) => ({ key: e.id, c, type: e.type, time: e.time, place: e.place ?? null })))
     .sort((a, b) => (a.time ?? "99").localeCompare(b.time ?? "99"));
 
   // important alerts: overdue (red) first, then coming (amber)
   const alerts = cases
-    .flatMap((c) => homeAlerts(c, lettersOf(c.id), lastAct.get(c.id)).map((a) => ({ ...a, c })))
+    .flatMap((c) => (arb ? arbAlerts(c, arb.arbOf(c.id), arb.itemsOf(c.id)) : homeAlerts(c, lettersOf(c.id), lastAct.get(c.id))).map((a) => ({ ...a, c })))
     .sort((a, b) => (a.level === b.level ? 0 : a.level === "red" ? -1 : 1));
 
   return (
@@ -44,9 +50,9 @@ export default async function Home() {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <Stat label="الدعاوى النشطة" value={activeN} accent />
-        <Stat label="الدعاوى المسلّمة" value={delivered} />
-        <Stat label="إجمالي الدعاوى" value={counted.length} />
+        <Stat label={arbMode ? "ملفات التحكيم الجارية" : "الدعاوى النشطة"} value={activeN} accent />
+        <Stat label={arbMode ? "صدر فيها الحكم" : "الدعاوى المسلّمة"} value={delivered} />
+        <Stat label={arbMode ? "إجمالي ملفات التحكيم" : "إجمالي الدعاوى"} value={counted.length} />
       </div>
 
       <section className="rounded-2xl border border-line bg-white p-4">
@@ -54,11 +60,11 @@ export default async function Home() {
           جدول أعمال اليوم
           {notes.length > 0 && <span className="rounded-full bg-brand-soft px-2 py-0.5 text-xs text-brand">{notes.length}</span>}
         </h2>
-        {!notes.length && <p className="py-1 text-sm text-muted">لا اجتماعات ولا معاينات مبرمجة اليوم.</p>}
+        {!notes.length && <p className="py-1 text-sm text-muted">{arbMode ? "لا اجتماعات ولا جلسات مبرمجة اليوم." : "لا اجتماعات ولا معاينات مبرمجة اليوم."}</p>}
         <div className="divide-y divide-line">
           {notes.map((n) => (
             <Link key={n.key} href={`/cases/${n.c.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-1 py-2.5 text-sm hover:bg-background">
-              <span className={`w-16 shrink-0 rounded-md px-1.5 py-0.5 text-center text-xs ${TYPE_TONE[n.type] ?? "bg-slate-100 text-slate-700"}`}>{n.type}</span>
+              <span className={`w-24 shrink-0 rounded-md px-1.5 py-0.5 text-center text-xs ${TYPE_TONE[n.type] ?? "bg-slate-100 text-slate-700"}`}>{n.type}</span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-semibold">{label(n.c)}</span>
                 <span className="block truncate text-xs text-muted">
@@ -82,7 +88,7 @@ export default async function Home() {
           {alerts.map((a) => (
             <Link key={`${a.c.id}|${a.key}`} href={`/cases/${a.c.id}${a.anchor ? `#${a.anchor}` : ""}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-1 py-2.5 text-sm hover:bg-background">
               <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${a.level === "red" ? "bg-red-600" : "bg-amber-500"}`} />
-              <span className={`w-24 shrink-0 rounded-md px-1.5 py-0.5 text-center text-xs ${a.level === "red" ? "bg-red-50 text-red-800" : "bg-amber-50 text-amber-800"}`}>{a.kind}</span>
+              <span className={`w-28 shrink-0 rounded-md px-1.5 py-0.5 text-center text-xs ${a.level === "red" ? "bg-red-50 text-red-800" : "bg-amber-50 text-amber-800"}`}>{a.kind}</span>
               <span className="w-56 shrink-0 truncate font-semibold">{label(a.c)}</span>
               <span className={`min-w-48 flex-1 ${a.level === "red" ? "text-red-800" : ""}`}>{a.text}</span>
             </Link>

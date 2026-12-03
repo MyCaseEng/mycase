@@ -7,7 +7,7 @@ import ScheduleView, { type Item } from "./view";
 // because the team prepares the report or a postponement letter before them).
 export default async function SchedulePage() {
   const ctx = await getCtx();
-  const cases = await listCases(ctx.officeId);
+  const cases = await listCases(ctx.officeId, ctx.mode);
   const items: Item[] = cases.flatMap((c) =>
     c.events.map((e) => {
       const p1 = sideOf(c, 1)[0], p2 = sideOf(c, 2)[0];

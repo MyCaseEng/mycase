@@ -33,6 +33,9 @@ def route(r):
 
 def shoot(pg, t):
     s = t["shot"]
+    # the arbitration side of an office that practises both
+    pg.context.clear_cookies()
+    if s.get("mode"): pg.context.add_cookies([{"name": "co-mode", "value": s["mode"], "url": BASE}])
     pg.goto(BASE + s["path"], wait_until="networkidle")
     pg.add_style_tag(content=CSS)
     pg.evaluate("document.fonts.ready")

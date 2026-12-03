@@ -6,7 +6,7 @@ import { fmtD, inDays, todayStr } from "@/lib/format";
 export type Item = {
   id: string;
   caseId: string;
-  type: "جلسة" | "اجتماع" | "معاينة";
+  type: import("@/lib/cases").Ev["type"];
   date: string;
   time: string;
   place: string;
