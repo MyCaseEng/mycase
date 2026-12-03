@@ -80,7 +80,7 @@ export async function addStaff(_: StaffResult, form: FormData): Promise<StaffRes
   if (ctx.role !== "admin") return { ok: false, text: "إضافة الفريق لمدير المكتب فقط." };
   const display = String(form.get("display") || "").trim().slice(0, 60);
   const user = String(form.get("user") || "").trim().toLowerCase();
-  const role = ["admin", "member", "viewer"].includes(String(form.get("role"))) ? String(form.get("role")) : "member";
+  const role = "member"; // everyone the expert adds is staff; the office belongs to the expert who created it
   if (!display) return { ok: false, text: "اكتب الاسم كما يظهر للفريق." };
   if (!validUser(user)) return { ok: false, text: "اسم الدخول بالحروف الإنجليزية الصغيرة والأرقام، يبدأ بحرف (مثل: ahmed)." };
   const admin = createAdminClient();

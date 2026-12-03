@@ -97,4 +97,4 @@ export const getCtx = cache(async (): Promise<Ctx> => {
   };
 });
 
-export const ROLE_LABEL: Record<Role, string> = { admin: "مدير المكتب", member: "عضو الفريق", viewer: "مطّلع" };
+export const ROLE_LABEL: Record<Role, string> = { admin: "الخبير", member: "موظف", viewer: "موظف" };
