@@ -13,6 +13,7 @@ import { SpecialtyIcon, specialtyOf } from "@/lib/specialties";
 import Link from "next/link";
 import TeamTab from "./team-tab";
 import MailTab from "./mail-tab";
+import ArbSettings from "./arb-settings";
 import { SETTINGS_TABS as TABS, groupsFor, tabLabel, settingsHref, type SettingsTab as Tab } from "@/lib/settings-tabs";
 
 async function saveOffice(_: unknown, form: FormData): Promise<{ ok: boolean; text: string }> {
@@ -221,41 +222,23 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
       </SaveForm>
       )}
       {tab === "arb" && (
-      <SaveForm action={saveArbSettings} canSave={isAdmin} className="space-y-4 rounded-xl border border-line bg-white p-5">
-        <h2 className="font-semibold">إعدادات التحكيم</h2>
+      <SaveForm action={saveArbSettings} canSave={isAdmin} className="space-y-5">
+        <div>
+          <h2 className="text-lg font-semibold">إعدادات التحكيم</h2>
+          <p className="text-sm text-muted">بيانات المحكّم التي تُطبع في النماذج، وما يبدأ به كل ملف تحكيم جديد.</p>
+        </div>
         {!ctx.activities.includes("arbitration") && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">التحكيم غير مفعّل في مكتبك. فعّله من «بيانات المكتب» ← «نشاط المكتب».</p>}
-        <h3 className="text-sm font-semibold">بيانات المحكّم</h3>
-        <p className="-mt-3 text-xs text-muted">تُطبع في ترويسة نماذج التحكيم، مع اسم المكتب واسم صاحبه.</p>
-        <div className="grid gap-3 sm:grid-cols-3">
-          <label className="block">
-            <span className="text-sm text-muted">الصفة المهنية</span>
-            <input name="arb_profession" defaultValue={(office as { arb_profession?: string } | null)?.arb_profession ?? ""} disabled={!isAdmin} placeholder="مثل: مهندس، محامٍ" className="mt-1 w-full rounded-lg border border-line px-3 py-2 disabled:bg-background" />
-          </label>
-          <label className="block">
-            <span className="text-sm text-muted">رقم القيد في جدول المحكّمين بوزارة العدل</span>
-            <input name="arb_reg" defaultValue={(office as { arb_reg?: string } | null)?.arb_reg ?? ""} disabled={!isAdmin} className="mt-1 w-full rounded-lg border border-line px-3 py-2 disabled:bg-background" />
-          </label>
-          <label className="block">
-            <span className="text-sm text-muted">مراكز التحكيم المدرج فيها</span>
-            <input name="arb_centers" defaultValue={(office as { arb_centers?: string } | null)?.arb_centers ?? ""} disabled={!isAdmin} className="mt-1 w-full rounded-lg border border-line px-3 py-2 disabled:bg-background" />
-          </label>
-        </div>
-        <h3 className="pt-2 text-sm font-semibold">ما يبدأ به كل ملف تحكيم جديد</h3>
-        <p className="-mt-3 text-xs text-muted">قيم مقترحة تُعدَّل في كل ملف حسب اتفاق التحكيم.</p>
-        <div className="grid gap-3 sm:grid-cols-3">
-          {([["seat", "مقر التحكيم"], ["language", "لغة التحكيم"], ["law", "القانون الواجب التطبيق"], ["currency", "العملة"], ["rules", "القواعد الإجرائية"]] as const).map(([k, l]) => (
-            <label key={k} className="block">
-              <span className="text-sm text-muted">{l}</span>
-              <input name={k} defaultValue={st.arbDefaults[k]} disabled={!isAdmin} className="mt-1 w-full rounded-lg border border-line px-3 py-2 disabled:bg-background" />
-            </label>
-          ))}
-          <label className="block">
-            <span className="text-sm text-muted">مهلة الرد على المذكرات (أيام)</span>
-            <input name="replyDays" type="number" min={1} defaultValue={st.arbDefaults.replyDays} disabled={!isAdmin} className="mt-1 w-full rounded-lg border border-line px-3 py-2 disabled:bg-background" />
-          </label>
-        </div>
-        <p className="text-xs text-muted">صيغة الرقم المرجعي واحدة للمكتب كله، وتُعدَّل من «الأرقام المرجعية والأسئلة».</p>
-        {!isAdmin && <p className="text-sm text-muted">يعدّل هذه الإعدادات الخبير.</p>}
+        <ArbSettings
+          v={{
+            profession: (office as { arb_profession?: string } | null)?.arb_profession ?? "",
+            reg: (office as { arb_reg?: string } | null)?.arb_reg ?? "",
+            centers: (office as { arb_centers?: string } | null)?.arb_centers ?? "",
+          }}
+          d={st.arbDefaults}
+          name={office?.expert_name ?? ctx.displayName}
+          disabled={!isAdmin}
+        />
+        {!isAdmin && <p className="text-sm text-muted">يعدّل هذه الإعدادات صاحب المكتب.</p>}
       </SaveForm>
       )}
       {tab === "templates" && (
