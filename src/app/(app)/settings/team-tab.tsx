@@ -39,7 +39,7 @@ export default async function TeamTab() {
                 </div>
               </div>
               {isAdmin && m.user_id !== ctx.userId && (
-                <MemberControls userId={m.user_id} active={m.is_active} />
+                <MemberControls userId={m.user_id} role={m.role} active={m.is_active} />
               )}
               {isAdmin && m.user_id !== ctx.userId && m.login && m.is_active && <ResetPassword userId={m.user_id} />}
             </li>

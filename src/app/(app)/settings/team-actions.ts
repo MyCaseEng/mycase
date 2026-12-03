@@ -44,10 +44,14 @@ export async function cancelInvite(id: string) {
   revalidatePath("/settings");
 }
 
+// the expert makes a staff member the office manager, or back; his own place (admin) cannot be given or taken here
 export async function setRole(userId: string, role: string): Promise<Result> {
   const ctx = await getCtx();
+  if (ctx.realRole !== "admin") return { ok: false, text: "للخبير فقط." };
+  if (role !== "member" && role !== "manager") return { ok: false, text: "صفة غير معروفة." };
+  if (userId === ctx.userId) return { ok: false, text: "لا يمكن تغيير صفة الخبير." };
   const supabase = await createClient();
-  const { error } = await supabase.from("members").update({ role }).eq("office_id", ctx.officeId).eq("user_id", userId);
+  const { error } = await supabase.from("members").update({ role }).eq("office_id", ctx.officeId).eq("user_id", userId).neq("role", "admin");
   if (error) return { ok: false, text: msg(error) };
   await log("تغيير صلاحية", { userId, role });
   revalidatePath("/settings");
@@ -80,7 +84,7 @@ export async function addStaff(_: StaffResult, form: FormData): Promise<StaffRes
   if (ctx.role !== "admin") return { ok: false, text: "إضافة الفريق لمدير المكتب فقط." };
   const display = String(form.get("display") || "").trim().slice(0, 60);
   const user = String(form.get("user") || "").trim().toLowerCase();
-  const role = "member"; // everyone the expert adds is staff; the office belongs to the expert who created it
+  const role = String(form.get("role")) === "manager" ? "manager" : "member"; // the office belongs to the expert who created it; others are staff or the office manager
   if (!display) return { ok: false, text: "اكتب الاسم كما يظهر للفريق." };
   if (!validUser(user)) return { ok: false, text: "اسم الدخول بالحروف الإنجليزية الصغيرة والأرقام، يبدأ بحرف (مثل: ahmed)." };
   const admin = createAdminClient();

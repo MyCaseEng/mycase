@@ -39,6 +39,8 @@ export default async function CasePage({ params }: PageProps<"/cases/[id]">) {
       refs={refs}
       settings={{ refPrefix: settings.refPrefix, qTemplates: settings.qTemplates, defaultReplyDays: settings.defaultReplyDays }}
       canWrite={ctx.role !== "viewer"}
+      canAssign={ctx.role === "admin" || ctx.role === "manager"}
+      isExpert={ctx.role === "admin"}
     />
   );
 }

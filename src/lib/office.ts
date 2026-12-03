@@ -9,7 +9,7 @@ import { isStaffEmail } from "@/lib/staff";
 import { officeSub, type OfficeSub, type Sub } from "@/lib/subscription";
 import { todayStr } from "@/lib/format";
 
-export type Role = "admin" | "member" | "viewer";
+export type Role = "admin" | "manager" | "member" | "viewer";
 export type Ctx = {
   userId: string;
   email: string;
@@ -97,4 +97,4 @@ export const getCtx = cache(async (): Promise<Ctx> => {
   };
 });
 
-export const ROLE_LABEL: Record<Role, string> = { admin: "الخبير", member: "موظف", viewer: "موظف" };
+export const ROLE_LABEL: Record<Role, string> = { admin: "الخبير", manager: "مدير المكتب", member: "موظف", viewer: "موظف" };

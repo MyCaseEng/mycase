@@ -10,7 +10,8 @@ export default async function CasesPage() {
   const ctx = await getCtx();
   const [cases, members, office] = await Promise.all([listCases(ctx.officeId), listMembers(ctx.officeId), getOfficeInfo(ctx.officeId)]);
   const t = todayStr();
-  const name = new Map(members.map((m) => [m.user_id, m.short_name || m.display_name]));
+  // the case team lists staff only: the expert does the expertise himself and is never shown as a team member
+  const name = new Map(members.filter((m) => m.role !== "admin").map((m) => [m.user_id, m.short_name || m.display_name]));
 
   const rows: Row[] = cases.map((c) => {
     const nh = nextHearing(c);

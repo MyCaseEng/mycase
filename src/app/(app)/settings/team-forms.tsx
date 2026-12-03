@@ -1,7 +1,24 @@
 "use client";
 import { useActionState, useState, useTransition } from "react";
-import { addStaff, resetStaffPassword, cancelInvite, setActive, type Result, type StaffResult } from "./team-actions";
+import { addStaff, resetStaffPassword, cancelInvite, setRole, setActive, type Result, type StaffResult } from "./team-actions";
 import Confirm2 from "@/components/confirm2";
+
+const ROLES = [
+  ["member", "موظف"],
+  ["manager", "مدير المكتب"],
+] as const;
+
+function RoleSelect({ name, value, onChange, disabled }: { name?: string; value?: string; onChange?: (v: string) => void; disabled?: boolean }) {
+  return (
+    <select name={name} defaultValue={value ?? "member"} disabled={disabled} onChange={(e) => onChange?.(e.target.value)} className="rounded-lg border border-line px-3 py-2 text-sm">
+      {ROLES.map(([v, l]) => (
+        <option key={v} value={v}>
+          {l}
+        </option>
+      ))}
+    </select>
+  );
+}
 
 // Shown once after creating an account or resetting a password: the expert copies it to the team member.
 function Credentials({ r, onClose }: { r: StaffResult; onClose?: () => void }) {
@@ -40,7 +57,7 @@ export function StaffForm({ code }: { code: string }) {
   const [state, action, pending] = useActionState<StaffResult, FormData>(addStaff, null);
   return (
     <div className="mt-4 space-y-3">
-      <form action={action} className="grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
+      <form action={action} className="grid gap-3 sm:grid-cols-[1fr_1fr_auto_auto]">
         <input name="display" required placeholder="الاسم (مثل: م. أحمد)" className="rounded-lg border border-line px-3 py-2" />
         <div className="flex items-center rounded-lg border border-line focus-within:border-brand" dir="ltr">
           <input
@@ -53,6 +70,7 @@ export function StaffForm({ code }: { code: string }) {
           />
           <span className="whitespace-nowrap pr-3 text-sm text-muted">@{code || "…"}</span>
         </div>
+        <RoleSelect name="role" />
         <button disabled={pending} className="rounded-lg bg-ink px-4 py-2 font-semibold text-white hover:bg-ink-hover disabled:opacity-60">
           {pending ? "لحظة…" : "إنشاء الحساب"}
         </button>
@@ -83,12 +101,12 @@ export function ResetPassword({ userId }: { userId: string }) {
   );
 }
 
-export function MemberControls({ userId, active }: { userId: string; active: boolean }) {
+export function MemberControls({ userId, role, active }: { userId: string; role: string; active: boolean }) {
   const [pending, start] = useTransition();
   const [note, setNote] = useState<Result>(null);
   return (
     <div className="flex items-center gap-2">
-      {pending && <span className="text-xs text-muted">لحظة…</span>}
+      <RoleSelect value={role === "manager" ? "manager" : "member"} disabled={pending} onChange={(v) => start(async () => setNote(await setRole(userId, v)))} />
       {active ? (
         <Confirm2 label="إيقاف" confirmLabel="تأكيد الإيقاف" onConfirm={() => start(async () => setNote(await setActive(userId, false)))} />
       ) : (

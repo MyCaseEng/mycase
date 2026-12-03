@@ -23,12 +23,12 @@ import {
 } from "../actions";
 
 export type CaseSettings = { refPrefix: string; qTemplates: Record<string, string[]>; defaultReplyDays: number };
-type P = { officeId: string; c: Case; members: Member[]; notes: Note[]; letters: QLetter[]; alerts: Alert[]; office: OfficeInfo; procRows: ProcRow[]; refs: Ref[]; settings: CaseSettings; canWrite: boolean; bundle: { items: BundleItem[]; final: CaseFinal | null } | null };
+type P = { officeId: string; c: Case; members: Member[]; notes: Note[]; letters: QLetter[]; alerts: Alert[]; office: OfficeInfo; procRows: ProcRow[]; refs: Ref[]; settings: CaseSettings; canWrite: boolean; canAssign: boolean; isExpert: boolean; bundle: { items: BundleItem[]; final: CaseFinal | null } | null };
 
 const panel = "rounded-2xl border border-line bg-white p-5";
 const btn = "rounded-lg border border-line px-3 py-1.5 text-sm hover:bg-background";
 
-export default function CaseView({ officeId, c, members, notes, letters, alerts, refs, settings, office, procRows, canWrite, bundle }: P) {
+export default function CaseView({ officeId, c, members, notes, letters, alerts, refs, settings, office, procRows, canWrite, canAssign, isExpert, bundle }: P) {
   const nums = bundle ? bundleNumbers(c, bundle.items) : undefined;
   // the home "start here" list ticks "open the sample case" once it was opened
   useEffect(() => {
@@ -55,7 +55,7 @@ export default function CaseView({ officeId, c, members, notes, letters, alerts,
       <EventsPanel c={c} canWrite={canWrite} office={office} />
       <BundlePanel c={c} letters={letters} office={office} officeId={officeId} bundle={bundle} canWrite={canWrite} />
       <ArchivePanel c={c} refs={refs} members={members} prefix={settings.refPrefix} canWrite={canWrite} />
-      <TeamPanel c={c} members={members} canWrite={canWrite} />
+      <TeamPanel c={c} members={members} canWrite={canAssign} />
       {canWrite && (
         <section className={panel}>
           <h2 className="mb-3 font-semibold">إجراءات الدعوى</h2>
@@ -63,12 +63,16 @@ export default function CaseView({ officeId, c, members, notes, letters, alerts,
             <DeliverButton c={c} delivered={delivered} />
             <UpdateFromPdf c={c} officeId={officeId} />
             {c.source_file && <SourceFileLink caseId={c.id} />}
-            <form action={trashCase.bind(null, c.id)} id="trash" />
-            <Confirm2
-              label="حذف الدعوى"
-              confirmLabel="تأكيد الحذف"
-              onConfirm={() => (document.getElementById("trash") as HTMLFormElement).requestSubmit()}
-            />
+            {isExpert && (
+              <>
+                <form action={trashCase.bind(null, c.id)} id="trash" />
+                <Confirm2
+                  label="حذف الدعوى"
+                  confirmLabel="تأكيد الحذف"
+                  onConfirm={() => (document.getElementById("trash") as HTMLFormElement).requestSubmit()}
+                />
+              </>
+            )}
           </div>
         </section>
       )}
@@ -479,7 +483,7 @@ function TeamPanel({ c, members, canWrite }: { c: Case; members: Member[]; canWr
   const [edit, setEdit] = useState(false);
   const staff = members.filter((m) => m.is_active && m.role !== "admin");
   const nm = (id: string) => members.find((m) => m.user_id === id)?.display_name ?? "—";
-  const cur = [...new Set(c.case_team.map((t) => t.user_id))];
+  const cur = [...new Set(c.case_team.map((t) => t.user_id))].filter((id) => staff.some((m) => m.user_id === id) || members.some((m) => m.user_id === id && m.role !== "admin"));
   const [sel, setSel] = useState(cur);
   const [res, setRes] = useState<Res>(null);
   const [pending, start] = useTransition();

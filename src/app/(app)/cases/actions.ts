@@ -164,6 +164,7 @@ export async function deleteEvent(caseId: string, eventId: string) {
 // The expert does the expertise himself; how the chosen staff share the work is up to him.
 export async function setTeam(caseId: string, staff: string[]): Promise<Res> {
   const ctx = await getCtx();
+  if (ctx.role !== "admin" && ctx.role !== "manager") return { ok: false, text: "تعيين الفريق للخبير ومدير المكتب فقط." };
   const supabase = await createClient();
   const { error } = await supabase.from("case_team").delete().eq("case_id", caseId).eq("office_id", ctx.officeId);
   if (error) return err(error);
@@ -213,6 +214,7 @@ export async function setDelivered(caseId: string, date: string | null): Promise
 
 export async function trashCase(caseId: string) {
   const ctx = await getCtx();
+  if (ctx.role !== "admin") return; // deleting a case is for the expert only
   const supabase = await createClient();
   await supabase.from("cases").update({ deleted_at: new Date().toISOString() }).eq("id", caseId).eq("office_id", ctx.officeId);
   await log("حذف دعوى", caseId, null);
