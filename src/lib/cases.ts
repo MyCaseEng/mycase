@@ -250,3 +250,15 @@ export async function getOfficeInfo(officeId: string) {
     email: v("email"),
   };
 }
+
+// for the home "important alerts": the latest logged action on each case (tolerant: an empty map on error)
+export async function loadLastActivity(officeId: string) {
+  const supabase = await createClient();
+  const r = await supabase.from("activity").select("case_id, created_at").eq("office_id", officeId).not("case_id", "is", null).order("created_at", { ascending: false }).limit(3000);
+  const m = new Map<string, string>();
+  ((r.data ?? []) as { case_id: string; created_at: string }[]).forEach((a) => {
+    const d = a.created_at.slice(0, 10);
+    if (!m.has(a.case_id) || m.get(a.case_id)! < d) m.set(a.case_id, d);
+  });
+  return m;
+}
