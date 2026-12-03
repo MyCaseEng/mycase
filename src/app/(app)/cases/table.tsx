@@ -109,7 +109,7 @@ export default function CasesTable({ rows, xHeader, xColor }: { rows: Row[]; xHe
               <th className="w-10 px-3 py-2 font-medium">#</th>
               <th className="w-[26%] px-3 py-2 font-medium">رقم الدعوى</th>
               <th className="px-3 py-2 font-medium">الأطراف</th>
-              <th className="w-32 px-3 py-2 font-medium">الفريق</th>
+              <th className="w-40 px-3 py-2 font-medium">فريق الإدارة والتواصل</th>
               <th className="w-36 px-3 py-2 font-medium">حالة التقرير</th>
               {tab !== "delivered" && <th className="w-28 px-3 py-2 font-medium">الجلسة</th>}
             </tr>

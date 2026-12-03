@@ -64,7 +64,6 @@ export async function createCase(_: Res, f: FormData): Promise<Res> {
     await supabase.from("parties").insert(
       parties.map((p, i) => ({ ...p, role: normRole(p.role), side: roleSide(p.role), case_id: data.id, office_id: ctx.officeId, sort: i }))
     );
-  await supabase.from("case_team").insert({ case_id: data.id, office_id: ctx.officeId, user_id: ctx.userId, duty: "executor" });
   await log("إنشاء دعوى", data.id, caseRef(fields) || parties.map((p) => p.name).join(" ضد "));
   revalidatePath("/cases");
   redirect(`/cases/${data.id}`);
@@ -161,15 +160,14 @@ export async function deleteEvent(caseId: string, eventId: string) {
   revalidatePath("/cases");
 }
 
-export async function setTeam(caseId: string, executors: string[], coordinators: string[]): Promise<Res> {
+// the case's administration and communication team: staff who follow the case for the expert.
+// The expert does the expertise himself; how the chosen staff share the work is up to him.
+export async function setTeam(caseId: string, staff: string[]): Promise<Res> {
   const ctx = await getCtx();
   const supabase = await createClient();
   const { error } = await supabase.from("case_team").delete().eq("case_id", caseId).eq("office_id", ctx.officeId);
   if (error) return err(error);
-  const rows = [
-    ...executors.map((u) => ({ case_id: caseId, office_id: ctx.officeId, user_id: u, duty: "executor" })),
-    ...coordinators.map((u) => ({ case_id: caseId, office_id: ctx.officeId, user_id: u, duty: "coordinator" })),
-  ];
+  const rows = [...new Set(staff)].map((u) => ({ case_id: caseId, office_id: ctx.officeId, user_id: u, duty: "coordinator" }));
   if (rows.length) {
     const { error: e2 } = await supabase.from("case_team").insert(rows);
     if (e2) return err(e2);
@@ -252,7 +250,6 @@ export async function createImportedCase(_: Res, f: FormData): Promise<Res> {
     );
   if (sessions.length)
     await supabase.from("events").insert(sessions.filter((x) => x.date).map((x) => ({ case_id: data.id, office_id: ctx.officeId, type: "جلسة", date: x.date, note: x.note || null })));
-  await supabase.from("case_team").insert({ case_id: data.id, office_id: ctx.officeId, user_id: ctx.userId, duty: "executor" });
   await log("إنشاء دعوى من PDF", data.id, caseRef(fields) || parties.map((p) => p.name).slice(0, 2).join(" ضد "));
   revalidatePath("/cases");
   redirect(`/cases/${data.id}`);

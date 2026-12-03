@@ -62,6 +62,5 @@ export async function createSampleCase(supabase: SupabaseClient, officeId: strin
     ]),
     supabase.from("case_payments").insert({ case_id: id, office_id: officeId, kind: "deposit", payer_name: "المدعية", amount: 15000, paid_on: day(-18), note: "بيانات تجريبية" }),
     supabase.from("notes").insert({ case_id: id, office_id: officeId, body: "هذه دعوى نموذجية لتتعرّف على المنصة: جرّب فتح الأسئلة وتسجيل الرد، وتوليد المحاضر والخطابات. يمكنك حذفها متى شئت من «إجراءات الدعوى»." }),
-    supabase.from("case_team").insert({ case_id: id, office_id: officeId, user_id: userId, duty: "executor" }),
   ]);
 }

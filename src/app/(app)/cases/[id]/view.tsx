@@ -477,65 +477,45 @@ function EventModal({ c, e, onClose }: { c: Case; e: Ev | null; onClose: () => v
 /* ---------------- الفريق ---------------- */
 function TeamPanel({ c, members, canWrite }: { c: Case; members: Member[]; canWrite: boolean }) {
   const [edit, setEdit] = useState(false);
-  const active = members.filter((m) => m.is_active);
+  const staff = members.filter((m) => m.is_active && m.role !== "admin");
   const nm = (id: string) => members.find((m) => m.user_id === id)?.display_name ?? "—";
-  const ex = c.case_team.filter((t) => t.duty === "executor").map((t) => t.user_id);
-  const co = c.case_team.filter((t) => t.duty === "coordinator").map((t) => t.user_id);
-  const [selEx, setEx] = useState(ex);
-  const [selCo, setCo] = useState(co);
+  const cur = [...new Set(c.case_team.map((t) => t.user_id))];
+  const [sel, setSel] = useState(cur);
   const [res, setRes] = useState<Res>(null);
   const [pending, start] = useTransition();
-  const toggle = (arr: string[], set: (v: string[]) => void, id: string) => set(arr.includes(id) ? arr.filter((x) => x !== id) : [...arr, id]);
+  const toggle = (id: string) => setSel((v) => (v.includes(id) ? v.filter((x) => x !== id) : [...v, id]));
   return (
     <section className={panel}>
       <div className="mb-3 flex items-center gap-3">
-        <h2 className="flex-1 font-semibold">الفريق</h2>
+        <h2 className="flex-1 font-semibold">فريق الإدارة والتواصل</h2>
         {canWrite && !edit && (
-          <button onClick={() => setEdit(true)} className={btn}>
+          <button onClick={() => { setSel(cur); setEdit(true); }} className={btn}>
             ✎ تعديل
           </button>
         )}
       </div>
       {!edit ? (
-        <div className="grid gap-2 text-sm sm:grid-cols-2">
-          <div>
-            <span className="text-muted">المنفّذ: </span>
-            <b>{ex.map(nm).join("، ") || "—"}</b>
-          </div>
-          <div>
-            <span className="text-muted">المنسّق: </span>
-            <b>{co.map(nm).join("، ") || "—"}</b>
-          </div>
-        </div>
+        <p className="text-sm">{cur.length ? <b>{cur.map(nm).join(" - ")}</b> : <span className="text-muted">لم يُختر أحد بعد.</span>}</p>
       ) : (
         <div className="space-y-3 text-sm">
-          {[["المنفّذ", selEx, setEx], ["المنسّق", selCo, setCo]].map(([label, arr, set]) => (
-            <div key={label as string} className="flex flex-wrap items-center gap-2">
-              <span className="w-16 text-muted">{label as string}</span>
-              {active.map((m) => {
-                const on = (arr as string[]).includes(m.user_id);
-                return (
-                  <button
-                    key={m.user_id}
-                    type="button"
-                    onClick={() => toggle(arr as string[], set as (v: string[]) => void, m.user_id)}
-                    className={`rounded-full px-3 py-1 ${on ? "bg-ink hover:bg-ink-hover text-white" : "border border-line"}`}
-                  >
-                    {m.display_name}
-                  </button>
-                );
-              })}
-            </div>
-          ))}
+          {!staff.length && <p className="text-muted">لا يوجد موظفون في المكتب بعد. أضفهم من الإعدادات ← الفريق.</p>}
+          <div className="grid gap-1 sm:grid-cols-2">
+            {staff.map((m) => (
+              <label key={m.user_id} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-background">
+                <input type="checkbox" checked={sel.includes(m.user_id)} onChange={() => toggle(m.user_id)} className="h-4 w-4 accent-[var(--brand)]" />
+                {m.display_name}
+              </label>
+            ))}
+          </div>
           <div className="flex items-center gap-2">
             <button
               disabled={pending}
-              onClick={() => start(async () => { const r = await setTeam(c.id, selEx, selCo); setRes(r); if (r?.ok) setEdit(false); })}
+              onClick={() => start(async () => { const r = await setTeam(c.id, sel); setRes(r); if (r?.ok) setEdit(false); })}
               className="rounded-lg bg-ink hover:bg-ink-hover px-4 py-1.5 font-semibold text-white"
             >
               حفظ
             </button>
-            <button onClick={() => { setEx(ex); setCo(co); setEdit(false); }} className={btn}>
+            <button onClick={() => setEdit(false)} className={btn}>
               إلغاء
             </button>
             <Msg res={res} />

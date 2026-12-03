@@ -38,7 +38,6 @@ export default async function CasesPage() {
         const ne = [...c.events].filter((e) => e.date >= t).sort((a, b) => (a.date + (a.time ?? "")).localeCompare(b.date + (b.time ?? "")))[0];
         const d = (v?: string | null) => (v ? fmtD(v) : "");
         const n = (v?: number | null) => (v == null ? "" : Number(v));
-        const who = (duty: string) => c.case_team.filter((m) => m.duty === duty).map((m) => name.get(m.user_id) ?? "").filter(Boolean).join("، ");
         return [
           normCaseNo(c.case_no), c.case_type ?? "", c.authority ?? "", c.category ?? "", srcLabel(srcOf(c)), c.circuit ?? "", c.judge ?? "", c.secretary ?? "",
           P(1, (p) => `${normRole(p.role)}: ${p.name}${p.phone ? " — هاتف " + p.phone : ""}`),
@@ -46,7 +45,7 @@ export default async function CasesPage() {
           P(2, (p) => `${normRole(p.role)}: ${p.name}${p.phone ? " — هاتف " + p.phone : ""}`),
           P(2, (p) => (p.lawyer ? p.lawyer + (p.lawyer_phone ? " — هاتف " + p.lawyer_phone : "") : "")),
           d(c.received), d(c.prelim_date), ne ? `${ne.type} ${fmtD(ne.date)}${ne.time ? " " + arTime(ne.time) : ""}` : "", d(c.deadline),
-          isDelivered(c) ? "تم التسليم" : c.status, [who("coordinator"), who("executor")].filter(Boolean).join(" / "), d(c.report_date),
+          isDelivered(c) ? "تم التسليم" : c.status, [...new Set(c.case_team.map((m) => name.get(m.user_id) ?? ""))].filter(Boolean).join("، "), d(c.report_date),
           n(c.deposit_ordered), n(c.claim_value), n(c.project_value),
           c.pays ? paidOf(c, "deposit") : "", c.pays ? paidOf(c, "fee") || "" : "",
         ];
