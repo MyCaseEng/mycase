@@ -67,7 +67,7 @@ export function homeAlerts(c: Case, letters: QLetter[], lastActivity?: string): 
     ].filter((d): d is string => !!d && d <= t);
     const lastTouch = touches.sort().at(-1)!;
     const idle = -dayDiff(lastTouch);
-    if (idle >= HOME_RULES.STALE_DAYS) out.push({ key: "stale", level: "amber", kind: "دعوى راكدة", text: `لا نشاط منذ ${days(idle)} (آخر نشاط ${fmtD(lastTouch)})` });
+    if (idle >= HOME_RULES.STALE_DAYS) out.push({ key: "stale", level: "amber", kind: "دعوى بلا نشاط", text: `لا نشاط منذ ${days(idle)} (آخر نشاط ${fmtD(lastTouch)})` });
   }
   return out;
 }
