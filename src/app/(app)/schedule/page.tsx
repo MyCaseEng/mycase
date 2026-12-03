@@ -31,7 +31,7 @@ export default async function SchedulePage() {
   return (
     <div className="space-y-5">
       <h1 className="text-2xl font-bold">جدول المواعيد</h1>
-      <ScheduleView items={items} />
+      <ScheduleView items={items} arb={ctx.mode === "arbitration"} />
     </div>
   );
 }

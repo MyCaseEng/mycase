@@ -25,7 +25,8 @@ const TYPES = [
 const WEEKDAY = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
 const weekday = (d: string) => WEEKDAY[new Date(d + "T00:00:00Z").getUTCDay()];
 
-export default function ScheduleView({ items }: { items: Item[] }) {
+// arb: the arbitration side has no court hearings: one list of meetings, hearings and inspections
+export default function ScheduleView({ items, arb = false }: { items: Item[]; arb?: boolean }) {
   const router = useRouter();
   const [kind, setKind] = useState<(typeof TYPES)[number][0]>("visits");
   const [past, setPast] = useState(false);
@@ -44,7 +45,7 @@ export default function ScheduleView({ items }: { items: Item[] }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap gap-2">
-        {TYPES.map(([k, l]) => (
+        {(arb ? [["visits", "الاجتماعات والجلسات والمعاينات"] as const] : TYPES).map(([k, l]) => (
           <button
             key={k}
             onClick={() => setKind(k)}
@@ -61,7 +62,7 @@ export default function ScheduleView({ items }: { items: Item[] }) {
 
       {!groups.length && (
         <div className="rounded-xl border border-line bg-white p-8 text-center text-muted">
-          {past ? "لا توجد مواعيد سابقة." : "لا توجد مواعيد قادمة. تُضاف المواعيد من صفحة كل دعوى."}
+          {past ? "لا توجد مواعيد سابقة." : arb ? "لا توجد مواعيد قادمة. تُضاف المواعيد من صفحة كل ملف تحكيم." : "لا توجد مواعيد قادمة. تُضاف المواعيد من صفحة كل دعوى."}
         </div>
       )}
 
