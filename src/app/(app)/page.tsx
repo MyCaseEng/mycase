@@ -93,7 +93,7 @@ export default async function Home() {
           {alerts.map((a) => (
             <Link key={`${a.c.id}|${a.key}`} href={`/cases/${a.c.id}${a.anchor ? `#${a.anchor}` : ""}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-1 py-2.5 text-sm hover:bg-background">
               <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${a.level === "red" ? "bg-red-600" : "bg-amber-500"}`} />
-              <span className={`w-16 shrink-0 rounded-md px-1.5 py-0.5 text-center text-xs ${a.level === "red" ? "bg-red-50 text-red-800" : "bg-amber-50 text-amber-800"}`}>{a.kind}</span>
+              <span className={`w-24 shrink-0 rounded-md px-1.5 py-0.5 text-center text-xs ${a.level === "red" ? "bg-red-50 text-red-800" : "bg-amber-50 text-amber-800"}`}>{a.kind}</span>
               <span className="w-56 shrink-0 truncate font-semibold">{label(a.c)}</span>
               <span className={`min-w-48 flex-1 ${a.level === "red" ? "text-red-800" : ""}`}>{a.text}</span>
             </Link>
