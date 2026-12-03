@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { getCtx } from "@/lib/office";
-import { loadBoard, loadStartFacts, loadLastActivity, caseLabel, sideOf, isDelivered, type Case } from "@/lib/cases";
+import { loadBoard, loadLastActivity, caseLabel, sideOf, isDelivered, type Case } from "@/lib/cases";
 import { homeAlerts } from "@/lib/home-alerts";
-import StartHere, { type StartStep } from "./start-here";
 import { fmtD, todayStr, normCaseNo } from "@/lib/format";
 
 const WEEKDAY = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
@@ -16,7 +15,7 @@ const TYPE_TONE: Record<string, string> = {
 // the meetings and inspections scheduled for today, in time order.
 export default async function Home() {
   const ctx = await getCtx();
-  const [{ cases, lettersOf }, facts, lastAct] = await Promise.all([loadBoard(ctx.officeId), loadStartFacts(ctx.officeId), loadLastActivity(ctx.officeId)]);
+  const [{ cases, lettersOf }, lastAct] = await Promise.all([loadBoard(ctx.officeId), loadLastActivity(ctx.officeId)]);
   const t = todayStr();
   const real = cases.filter((c) => !c.is_sample);
   const counted = real.length ? real : cases; // a new office only has the sample case
@@ -34,16 +33,6 @@ export default async function Home() {
   const alerts = cases
     .flatMap((c) => homeAlerts(c, lettersOf(c.id), lastAct.get(c.id)).map((a) => ({ ...a, c })))
     .sort((a, b) => (a.level === b.level ? 0 : a.level === "red" ? -1 : 1));
-
-  const sample = cases.find((c) => c.is_sample);
-  const start: StartStep[] = [
-    { key: "office", label: "أنشئ مكتبك", href: "/settings", guide: "create-office", done: true },
-    { key: "sample", label: "افتح الدعوى النموذجية وتجوّل فيها", href: sample ? `/cases/${sample.id}` : "/cases", guide: "sample-case", done: sample ? "local" : true },
-    { key: "case", label: "أضف أول دعوى حقيقية", href: "/cases/new", guide: "new-case", done: real.length > 0 },
-    ...(ctx.realRole === "admin" ? [{ key: "team", label: "أضف فريقك", href: "/settings?tab=team", guide: "add-member", done: facts.members > 1 } as StartStep] : []),
-    { key: "ref", label: "أصدر أول رقم مرجعي", href: "/refs", guide: "refs", done: facts.refs > 0 },
-    { key: "doc", label: "ولّد أول محضر أو خطاب Word", href: sample ? `/cases/${sample.id}` : "/cases", guide: "documents", done: "local" },
-  ];
 
   return (
     <div className="space-y-6">
@@ -101,7 +90,6 @@ export default async function Home() {
         </div>
       </section>
 
-      {ctx.officeAgeDays < 30 && <StartHere steps={start} />}
     </div>
   );
 }
