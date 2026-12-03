@@ -25,9 +25,11 @@ export default async function ActivityPage() {
   const kindOfCase = new Map(kinds.map((k) => [k.id, k.kind || "expertise"]));
   const mine = (r: Row) => {
     if (r.case_id) return (kindOfCase.get(r.case_id) ?? "expertise") === ctx.mode;
+    // a line without a file belongs to the side it was done in; older lines (before the two sides) to the expertise side
+    if (typeof r.detail?.side === "string") return r.detail.side === ctx.mode;
     const cat = typeof r.detail?.category === "string" ? r.detail.category : "";
     if (cat) return (arb ? ARB_CATS : REG_CATS).some(([k]) => k === cat) || !(arb ? REG_CATS : ARB_CATS).some(([k]) => k === cat);
-    return true;
+    return ctx.activities.includes("expertise") ? !arb : true;
   };
   const rows = ((data ?? []) as Row[]).filter(mine).slice(0, 300);
   const time = (s: string) => new Date(s).toLocaleTimeString("en-GB", { timeZone: "Asia/Qatar", hour: "2-digit", minute: "2-digit" });
@@ -40,7 +42,7 @@ export default async function ActivityPage() {
   return (
     <div className="max-w-4xl space-y-5">
       <h1 className="text-2xl font-bold">سجل النشاط</h1>
-      <p className="text-sm text-muted">آخر 300 عملية {arb ? "في التحكيم" : ctx.activities.length > 1 ? "في الخبرة" : ""}، مع عمليات المكتب العامة (الفريق والإعدادات والبريد). السجل للإضافة فقط ولا يمكن تعديله أو حذفه.</p>
+      <p className="text-sm text-muted">آخر 300 عملية {arb ? "في التحكيم" : ctx.activities.length > 1 ? "في الخبرة" : ""}. السجل للإضافة فقط ولا يمكن تعديله أو حذفه.</p>
       {!rows.length && <div className="rounded-xl border border-line bg-white p-8 text-center text-muted">لا يوجد نشاط بعد.</div>}
       {[...groups.entries()].map(([d, list]) => (
         <section key={d} className="rounded-xl border border-line bg-white">

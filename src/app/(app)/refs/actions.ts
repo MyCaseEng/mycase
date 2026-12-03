@@ -44,7 +44,7 @@ export async function setRefStatus(id: string, cancelled: boolean, caseId: strin
   const ctx = await getCtx();
   const supabase = await createClient();
   await supabase.from("ref_numbers").update({ status: cancelled ? "ملغى" : "فعال" }).eq("id", id).eq("office_id", ctx.officeId);
-  await supabase.from("activity").insert({ office_id: ctx.officeId, action: cancelled ? "إلغاء رقم مرجعي" : "إعادة تفعيل رقم مرجعي", case_id: caseId, detail: { id } });
+  await supabase.from("activity").insert({ office_id: ctx.officeId, action: cancelled ? "إلغاء رقم مرجعي" : "إعادة تفعيل رقم مرجعي", case_id: caseId, detail: { id, side: ctx.mode } });
   revalidatePath("/refs");
   if (caseId) revalidatePath(`/cases/${caseId}`);
 }

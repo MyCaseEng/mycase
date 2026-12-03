@@ -34,7 +34,7 @@ export async function disconnectMail() {
   const admin = createAdminClient();
   await admin?.from("office_mailbox").delete().eq("office_id", ctx.officeId);
   const supabase = await createClient();
-  await supabase.from("activity").insert({ office_id: ctx.officeId, action: "ألغى ربط بريد الإرسال" });
+  await supabase.from("activity").insert({ office_id: ctx.officeId, action: "ألغى ربط بريد الإرسال", detail: { side: ctx.mode } });
   revalidatePath("/settings");
 }
 

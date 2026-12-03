@@ -18,7 +18,7 @@ const msg = (e: { code?: string; message: string }) => AR[e.code ?? ""] || e.mes
 async function log(action: string, detail: Record<string, unknown>) {
   const ctx = await getCtx();
   const supabase = await createClient();
-  await supabase.from("activity").insert({ office_id: ctx.officeId, action, detail });
+  await supabase.from("activity").insert({ office_id: ctx.officeId, action, detail: { ...(detail ?? {}), side: ctx.mode } });
 }
 
 export async function invite(_: Result, form: FormData): Promise<Result> {

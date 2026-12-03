@@ -50,7 +50,7 @@ async function saveOffice(_: unknown, form: FormData): Promise<{ ok: boolean; te
       })
       .eq("id", ctx.officeId);
     if (e2) return { ok: false, text: /activities|arb_/.test(e2.message) ? "يلزم تشغيل تحديث قاعدة البيانات 0032 أولاً لتفعيل التحكيم." : "تعذّر الحفظ: " + e2.message };
-    if (removed.length || acts.length !== ctx.activities.length) await supabase.from("activity").insert({ office_id: ctx.officeId, action: "تعديل نشاط المكتب", detail: { name: acts.map((a) => (a === "arbitration" ? "تحكيم" : "خبرة")).join(" و") } });
+    if (removed.length || acts.length !== ctx.activities.length) await supabase.from("activity").insert({ office_id: ctx.officeId, action: "تعديل نشاط المكتب", detail: { name: acts.map((a) => (a === "arbitration" ? "تحكيم" : "خبرة")).join(" و"), side: ctx.mode } });
   }
   revalidatePath("/", "layout"); // the office name is in the letterhead of every page
   return { ok: true, text: "تم الحفظ" };
@@ -78,7 +78,7 @@ async function saveWork(_: unknown, form: FormData): Promise<{ ok: boolean; text
   const [{ error }, { error: e2 }] = await Promise.all([
     supabase.from("office_settings").upsert({ office_id: ctx.officeId, data, updated_at: new Date().toISOString() }),
     supabase.from("offices").update({ ref_pattern: pattern }).eq("id", ctx.officeId),
-    supabase.from("activity").insert({ office_id: ctx.officeId, action: "تعديل إعدادات المكتب" }),
+    supabase.from("activity").insert({ office_id: ctx.officeId, action: "تعديل إعدادات المكتب", detail: { side: ctx.mode } }),
   ]);
   if (error || e2) return { ok: false, text: "تعذّر الحفظ: " + (error ?? e2)!.message };
   revalidatePath("/settings"); // only this page shows these values; other pages read them fresh when opened

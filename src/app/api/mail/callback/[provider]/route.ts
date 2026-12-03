@@ -37,6 +37,6 @@ export async function GET(req: NextRequest, rc: RouteContext<"/api/mail/callback
     return back(/relation|does not exist|schema cache/i.test(error.message) ? "nodb" : "fail");
   }
   const supabase = await createClient();
-  await supabase.from("activity").insert({ office_id: ctx.officeId, action: "ربط بريد الإرسال", detail: { name: got.email } });
+  await supabase.from("activity").insert({ office_id: ctx.officeId, action: "ربط بريد الإرسال", detail: { name: got.email, side: ctx.mode } });
   return back("ok");
 }

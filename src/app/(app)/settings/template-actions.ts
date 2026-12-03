@@ -19,7 +19,7 @@ export async function uploadTemplate(kind: string, src: string | null, form: For
     ? await supabase.from("templates").update(row).eq("id", cur.id)
     : await supabase.from("templates").insert({ ...row, office_id: ctx.officeId, kind, assign_src: src });
   if (error) return error.message;
-  await supabase.from("activity").insert({ office_id: ctx.officeId, action: "رفع قالب Word", detail: { name: `${kind}${src ? " · " + src : ""} · ${file.name}` } });
+  await supabase.from("activity").insert({ office_id: ctx.officeId, action: "رفع قالب Word", detail: { name: `${kind}${src ? " · " + src : ""} · ${file.name}`, side: ctx.mode } });
   revalidatePath("/settings");
   return "";
 }
