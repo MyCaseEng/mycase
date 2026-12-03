@@ -20,7 +20,8 @@ export type RefRow = {
   cancelled: boolean;
 };
 
-export default function RefsView({ rows, cases, canWrite, cats = REG_CATS, allCats = REG_CATS }: { rows: RefRow[]; cases: { id: string; label: string }[]; canWrite: boolean; cats?: [string, string][]; allCats?: [string, string][] }) {
+// arb: the arbitration side lists its own files and document types; the expertise side, its own
+export default function RefsView({ rows, cases, canWrite, cats = REG_CATS, arb = false }: { rows: RefRow[]; cases: { id: string; label: string }[]; canWrite: boolean; cats?: [string, string][]; arb?: boolean }) {
   const years = [...new Set(rows.map((r) => r.year))].sort((a, b) => b - a);
   const [year, setYear] = useState<number | "">(years[0] ?? "");
   const [cat, setCat] = useState("");
@@ -51,12 +52,12 @@ export default function RefsView({ rows, cases, canWrite, cats = REG_CATS, allCa
         <form action={action} className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-white p-4">
           <b className="text-sm">إصدار رقم جديد:</b>
           <select name="category" className="rounded-lg border border-line px-3 py-2 text-sm">
-            {allCats.map(([k]) => (
+            {cats.map(([k]) => (
               <option key={k}>{k}</option>
             ))}
           </select>
           <select name="case_id" className="max-w-64 rounded-lg border border-line px-3 py-2 text-sm">
-            <option value="">بدون دعوى</option>
+            <option value="">{arb ? "بدون ملف" : "بدون دعوى"}</option>
             {cases.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.label}
@@ -85,8 +86,8 @@ export default function RefsView({ rows, cases, canWrite, cats = REG_CATS, allCa
           ))}
         </select>
         <select value={kase} onChange={(e) => setKase(e.target.value)} className="max-w-64 rounded-lg border border-line bg-white px-3 py-2">
-          <option value="">كل الدعاوى</option>
-          <option value="-">بدون دعوى</option>
+          <option value="">{arb ? "كل ملفات التحكيم" : "كل الدعاوى"}</option>
+          <option value="-">{arb ? "بدون ملف" : "بدون دعوى"}</option>
           {cases.map((c) => (
             <option key={c.id} value={c.id}>
               {c.label}
@@ -104,7 +105,7 @@ export default function RefsView({ rows, cases, canWrite, cats = REG_CATS, allCa
           <option value="on">فعّال فقط</option>
           <option value="off">ملغى فقط</option>
         </select>
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="بحث بالرقم أو الوصف أو الدعوى" className="min-w-48 flex-1 rounded-lg border border-line bg-white px-3 py-2" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={arb ? "بحث بالرقم أو الوصف أو الملف" : "بحث بالرقم أو الوصف أو الدعوى"} className="min-w-48 flex-1 rounded-lg border border-line bg-white px-3 py-2" />
       </div>
       <div className="flex items-center gap-3 text-sm text-muted">
         <span>
@@ -132,7 +133,7 @@ export default function RefsView({ rows, cases, canWrite, cats = REG_CATS, allCa
             <tr>
               <th className="px-3 py-2 font-medium">الرقم المرجعي</th>
               <th className="px-3 py-2 font-medium">المستند</th>
-              <th className="px-3 py-2 font-medium">الدعوى</th>
+              <th className="px-3 py-2 font-medium">{arb ? "ملف التحكيم" : "الدعوى"}</th>
               <th className="px-3 py-2 font-medium">التاريخ</th>
               <th className="px-3 py-2 font-medium">أصدره</th>
               <th />

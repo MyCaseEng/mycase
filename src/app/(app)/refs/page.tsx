@@ -1,5 +1,5 @@
 import { getCtx } from "@/lib/office";
-import { listRefs, listMembers, listCases } from "@/lib/cases";
+import { listRefs, listMembers, listCases, kindOf } from "@/lib/cases";
 import { getSettings } from "@/lib/settings";
 import { refText, REG_CATS } from "@/lib/refs";
 import { ARB_CATS } from "@/lib/arb";
@@ -31,17 +31,21 @@ export default async function RefsPage() {
     by: nm.get(r.issued_by ?? "") ?? "",
     cancelled: r.status === "ملغى",
   }));
-  const caseOptions = cases.map((c) => ({ id: c.id, label: caseLabel.get(c.id) ?? "" }));
+  // each side shows its own numbers: those of its files, and those without a file whose document type is its own
+  // (the sequence itself is the office's, one counter for both sides)
+  const arb = ctx.mode === "arbitration";
+  const mine = (id: string | null, category: string) => {
+    if (id) return kindOf(cases.find((c) => c.id === id) ?? {}) === ctx.mode;
+    const own = (arb ? ARB_CATS : REG_CATS).some(([k]) => k === category);
+    const other = (arb ? REG_CATS : ARB_CATS).some(([k]) => k === category);
+    return own || !other;
+  };
+  const sideRows = rows.filter((r) => mine(r.caseId, r.category));
+  const caseOptions = cases.filter((c) => kindOf(c) === ctx.mode).map((c) => ({ id: c.id, label: caseLabel.get(c.id) ?? "" }));
   return (
     <div className="space-y-5">
       <h1 className="text-2xl font-bold">سجل الأرقام المرجعية</h1>
-      <RefsView
-        rows={rows}
-        cases={caseOptions}
-        canWrite={ctx.role !== "viewer"}
-        cats={ctx.mode === "arbitration" ? ARB_CATS : REG_CATS}
-        allCats={ctx.activities.length > 1 ? [...REG_CATS, ...ARB_CATS.filter(([k]) => !REG_CATS.some(([r]) => r === k))] : ctx.mode === "arbitration" ? ARB_CATS : REG_CATS}
-      />
+      <RefsView rows={sideRows} cases={caseOptions} canWrite={ctx.role !== "viewer"} cats={arb ? ARB_CATS : REG_CATS} arb={arb} />
     </div>
   );
 }
