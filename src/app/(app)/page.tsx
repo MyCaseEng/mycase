@@ -1,208 +1,114 @@
 import Link from "next/link";
 import { getCtx } from "@/lib/office";
-import { loadBoard, loadLifeExtra, loadStartFacts, caseLabel, sideOf, isDelivered, type Case } from "@/lib/cases";
-import { caseAlerts, type Alert } from "@/lib/alerts";
-import { caseLife } from "@/lib/lifecycle";
-import LifeBoard, { type LifeRow } from "./life-board";
+import { loadBoard, loadStartFacts, caseLabel, sideOf, isDelivered, type Case } from "@/lib/cases";
 import StartHere, { type StartStep } from "./start-here";
-import { fmtD, inDays, dayDiff, todayStr, normCaseNo, days as days_ } from "@/lib/format";
-import { AlertLine } from "@/components/alerts-ui";
+import { fmtD, dayDiff, todayStr, normCaseNo, days as days_ } from "@/lib/format";
 
 const WEEKDAY = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
 const wd = (d: string) => WEEKDAY[new Date(d + "T00:00:00Z").getUTCDay()];
-const addDays = (d: string, n: number) => {
-  const t = new Date(d + "T00:00:00Z");
-  t.setUTCDate(t.getUTCDate() + n);
-  return t.toISOString().slice(0, 10);
+const TYPE_TONE: Record<string, string> = {
+  اجتماع: "bg-gold-soft text-gold",
+  معاينة: "bg-emerald-50 text-emerald-800",
+  جلسة: "bg-brand-soft text-brand",
+  تقرير: "bg-red-50 text-red-800",
 };
-const TYPE_TONE: Record<string, string> = { اجتماع: "bg-gold-soft text-gold", معاينة: "bg-emerald-50 text-emerald-800", جلسة: "bg-brand-soft text-brand" };
+const SOON = 7; // report deadlines shown on the home page: late ones and those within a week
 
-const isReplyKey = (k: string) => k.startsWith("qlate|") || k.startsWith("qdue|");
-
-// Home is a work board: what is late, what needs attention, which replies have not come,
-// and what is coming in the next 14 days. Each line has its action; when the work is done the line goes away.
+// Home: the office in three numbers (total = delivered + active), then today's notices:
+// today's meetings, inspections and hearings, and reports whose deadline is near or past.
 export default async function Home() {
   const ctx = await getCtx();
-  const [{ cases, lettersOf, snoozes }, extraOf, facts] = await Promise.all([loadBoard(ctx.officeId), loadLifeExtra(ctx.officeId), loadStartFacts(ctx.officeId)]);
+  const [{ cases }, facts] = await Promise.all([loadBoard(ctx.officeId), loadStartFacts(ctx.officeId)]);
   const t = todayStr();
-  const canWrite = ctx.role !== "viewer";
-  const active = cases.filter((c) => !isDelivered(c));
-  const label = (c: (typeof cases)[number]) => caseLabel({ ...c, case_no: c.case_no ? normCaseNo(c.case_no) : null });
-  const party = (c: Case, id: string | null) => c.parties.find((p) => p.id === id)?.name ?? "الطرف";
+  const real = cases.filter((c) => !c.is_sample);
+  const counted = real.length ? real : cases; // a new office only has the sample case
+  const delivered = counted.filter(isDelivered).length;
+  const activeN = counted.length - delivered;
+  const label = (c: Case) => caseLabel({ ...c, case_no: c.case_no ? normCaseNo(c.case_no) : null });
+  const who = (c: Case) => sideOf(c, 1)[0]?.name ?? "";
 
-  // the next 14 days: appointments, hearings and report deadlines
-  type Item = { key: string; c: Case; date: string; time: string | null; type: string; place: string | null };
-  const items: Item[] = [
-    ...cases.flatMap((c) =>
-      c.events.filter((e) => e.date >= t && !(e.type === "جلسة" && isDelivered(c))).map((e) => ({ key: e.id, c, date: e.date, time: e.time, type: e.type, place: e.place ?? null }))
-    ),
-    ...active.filter((c) => c.deadline && c.deadline >= t).map((c) => ({ key: `dl-${c.id}`, c, date: c.deadline!, time: null, type: "إيداع التقرير", place: null })),
-  ].sort((a, b) => (a.date + (a.time ?? "")).localeCompare(b.date + (b.time ?? "")));
-  const days = Array.from({ length: 14 }, (_, i) => addDays(t, i)).map((d) => ({ d, items: items.filter((x) => x.date === d) }));
-
-  const alerts = active.flatMap((c) => caseAlerts(c, lettersOf(c.id), snoozes).map((a) => ({ a, c }))).filter((x) => !isReplyKey(x.a.key));
-  const group = (list: typeof alerts) => {
-    const m = new Map<string, { c: Case; list: typeof alerts }>();
-    list.forEach((x) => {
-      if (!m.has(x.c.id)) m.set(x.c.id, { c: x.c, list: [] });
-      m.get(x.c.id)!.list.push(x);
+  type Note = { key: string; c: Case; type: string; time: string | null; place: string | null; dd: number | null; sort: string };
+  const todayEvents: Note[] = cases.flatMap((c) =>
+    c.events
+      .filter((e) => e.date === t)
+      .map((e) => ({ key: e.id, c, type: e.type, time: e.time, place: e.place ?? null, dd: null, sort: "1" + (e.time ?? "99") }))
+  );
+  const reports: Note[] = cases
+    .filter((c) => !isDelivered(c) && c.deadline && dayDiff(c.deadline) <= SOON)
+    .map((c) => {
+      const dd = dayDiff(c.deadline!);
+      return { key: `dl-${c.id}`, c, type: "تقرير", time: null, place: null, dd, sort: (dd < 0 ? "0" : "2") + String(dd + 1000).padStart(5, "0") };
     });
-    return [...m.values()];
-  };
-  const late = group(alerts.filter((x) => x.a.level === "red"));
-  const watch = group(alerts.filter((x) => x.a.level === "amber"));
-
-  // replies that have not come: sent question letters without a full reply, the late ones first
-  const waiting = active
-    .flatMap((c) => lettersOf(c.id).filter((l) => l.sent_at && l.reply_type !== "full").map((l) => ({ c, l, dd: l.due ? dayDiff(l.due) : null })))
-    .sort((a, b) => (a.dd ?? 999) - (b.dd ?? 999));
+  const notes = [...todayEvents, ...reports].sort((a, b) => a.sort.localeCompare(b.sort));
 
   const sample = cases.find((c) => c.is_sample);
   const start: StartStep[] = [
     { key: "office", label: "أنشئ مكتبك", href: "/settings", guide: "create-office", done: true },
     { key: "sample", label: "افتح الدعوى النموذجية وتجوّل فيها", href: sample ? `/cases/${sample.id}` : "/cases", guide: "sample-case", done: sample ? "local" : true },
-    { key: "case", label: "أضف أول دعوى حقيقية", href: "/cases/new", guide: "new-case", done: cases.some((c) => !c.is_sample) },
+    { key: "case", label: "أضف أول دعوى حقيقية", href: "/cases/new", guide: "new-case", done: real.length > 0 },
     ...(ctx.realRole === "admin" ? [{ key: "team", label: "أضف فريقك", href: "/settings?tab=team", guide: "add-member", done: facts.members > 1 } as StartStep] : []),
     { key: "ref", label: "أصدر أول رقم مرجعي", href: "/refs", guide: "refs", done: facts.refs > 0 },
     { key: "doc", label: "ولّد أول محضر أو خطاب Word", href: sample ? `/cases/${sample.id}` : "/cases", guide: "documents", done: "local" },
   ];
-
-  const lifeRows: LifeRow[] = active.map((c) => ({
-    id: c.id,
-    label: label(c),
-    party: [sideOf(c, 1)[0]?.name, sideOf(c, 2)[0]?.name].filter(Boolean).join(" ضد "),
-    ...caseLife(c, lettersOf(c.id), extraOf(c.id), snoozes),
-  }));
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold">مرحباً {ctx.displayName}</h1>
         <p className="text-muted">
-          {wd(t)} {fmtD(t)} · {ctx.officeName} · {active.length} دعوى قيد العمل
+          {wd(t)} {fmtD(t)} · {ctx.officeName}
         </p>
       </div>
 
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_400px]">
-        <div className="min-w-0 space-y-5">
-          {ctx.officeAgeDays < 30 && <StartHere steps={start} />}
-          <Board tone="red" title="متأخر — ابدأ به" count={late.reduce((n, g) => n + g.list.length, 0)} empty="لا شيء متأخر.">
-            <AlertGroups groups={late} label={label} canWrite={canWrite} />
-          </Board>
-
-          <Board tone="amber" title="الردود التي لم تصل" count={waiting.length} empty="كل الخطابات المرسلة وصلت ردودها.">
-            <div className="divide-y divide-line">
-              {waiting.map(({ c, l, dd }) => (
-                <div key={l.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm">
-                  <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${dd !== null && dd < 0 ? "bg-red-600" : dd !== null && dd <= 1 ? "bg-amber-500" : "bg-slate-300"}`} />
-                  <Link href={`/cases/${c.id}`} className="w-40 shrink-0 truncate font-semibold hover:text-brand">{label(c)}</Link>
-                  <span className="min-w-40 flex-1">
-                    {party(c, l.party_id)}
-                    {l.reply_type === "partial" && <span className="text-muted"> · رد جزئي</span>}
-                  </span>
-                  <span className={`text-xs ${dd !== null && dd < 0 ? "font-semibold text-red-700" : "text-muted"}`}>
-                    {dd === null ? "بلا مهلة" : dd < 0 ? `متأخر ${days_(dd)}` : dd === 0 ? "تنتهي المهلة اليوم" : `تنتهي ${inDays(l.due!)}`}
-                  </span>
-                  <Link href={`/cases/${c.id}#questions`} className="rounded-md border border-line bg-white px-2 py-0.5 text-xs hover:border-brand">
-                    {dd !== null && dd < 0 ? "تسجيل الرد أو التمديد" : "تسجيل الرد"}
-                  </Link>
-                </div>
-              ))}
-            </div>
-          </Board>
-
-          <Board tone="gold" title="يحتاج انتباهك" count={watch.reduce((n, g) => n + g.list.length, 0)} empty="لا تنبيهات.">
-            <AlertGroups groups={watch} label={label} canWrite={canWrite} />
-          </Board>
-
-        </div>
-
-        {/* next 14 days as an agenda (only days that have something) */}
-        <aside className="rounded-2xl border border-line bg-white p-4 xl:sticky xl:top-20">
-          <h2 className="mb-3 font-semibold">المواعيد القادمة · 14 يومًا</h2>
-          {days.every((x) => !x.items.length) && <p className="text-sm text-muted">لا مواعيد خلال الأسبوعين القادمين.</p>}
-          <div className="space-y-3">
-            {days
-              .filter((x) => x.items.length)
-              .map(({ d, items }) => (
-                <div key={d}>
-                  <div className={`mb-1 text-xs font-semibold ${d === t ? "text-brand" : "text-muted"}`}>
-                    {d === t ? "اليوم · " : d === addDays(t, 1) ? "غدًا · " : ""}
-                    {wd(d)} {fmtD(d)}
-                  </div>
-                  <div className="space-y-1">
-                    {items.map((x) => (
-                      <Link key={x.key} href={`/cases/${x.c.id}`} className="flex items-start gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-background">
-                        <span className={`mt-0.5 shrink-0 rounded-md px-1.5 text-[11px] ${TYPE_TONE[x.type] ?? "bg-red-50 text-red-800"}`}>{x.type}</span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate">{sideOf(x.c, 1)[0]?.name ?? label(x.c)}</span>
-                          <span className="block truncate text-xs text-muted">
-                            {label(x.c)}
-                            {x.place ? ` · ${x.place}` : ""}
-                          </span>
-                        </span>
-                        {x.time && <span className="shrink-0 text-xs tabular-nums text-muted">{x.time.slice(0, 5)}</span>}
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-              ))}
-          </div>
-        </aside>
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Stat label="إجمالي الدعاوى" value={counted.length} />
+        <Stat label="الدعاوى المسلّمة" value={delivered} />
+        <Stat label="الدعاوى النشطة" value={activeN} accent />
       </div>
 
-      <details className="group rounded-2xl border border-line bg-white">
-        <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 font-semibold">
-          <span className="text-muted transition group-open:rotate-90">◀</span>
-          دورة حياة الدعاوى
-          <span className="text-sm font-normal text-muted">· أين وصلت كل دعوى</span>
-        </summary>
-        <div className="border-t border-line">
-          <LifeBoard rows={lifeRows} bare />
+      <section className="rounded-2xl border border-line bg-white p-4">
+        <h2 className="mb-2 flex items-center gap-2 font-semibold">
+          تنبيهات اليوم
+          {notes.length > 0 && <span className="rounded-full bg-brand-soft px-2 py-0.5 text-xs text-brand">{notes.length}</span>}
+        </h2>
+        {!notes.length && <p className="py-1 text-sm text-muted">لا اجتماعات ولا معاينات ولا جلسات اليوم، ولا تقارير يقترب موعد تسليمها.</p>}
+        <div className="divide-y divide-line">
+          {notes.map((n) => (
+            <Link key={n.key} href={`/cases/${n.c.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-1 py-2.5 text-sm hover:bg-background">
+              <span className={`w-16 shrink-0 rounded-md px-1.5 py-0.5 text-center text-xs ${TYPE_TONE[n.type] ?? "bg-slate-100 text-slate-700"}`}>{n.type}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-semibold">{label(n.c)}</span>
+                <span className="block truncate text-xs text-muted">
+                  {who(n.c)}
+                  {n.place ? ` · ${n.place}` : ""}
+                </span>
+              </span>
+              <span className={`shrink-0 text-xs tabular-nums ${n.dd !== null && n.dd < 0 ? "font-semibold text-red-700" : n.dd === 0 ? "font-semibold text-amber-700" : "text-muted"}`}>
+                {n.dd === null
+                  ? n.time
+                    ? n.time.slice(0, 5)
+                    : "اليوم"
+                  : n.dd < 0
+                    ? `متأخر ${days_(n.dd)}`
+                    : n.dd === 0
+                      ? "التسليم اليوم"
+                      : `التسليم بعد ${days_(n.dd)} · ${fmtD(n.c.deadline!)}`}
+              </span>
+            </Link>
+          ))}
         </div>
-      </details>
+      </section>
+
+      {ctx.officeAgeDays < 30 && <StartHere steps={start} />}
     </div>
   );
 }
 
-const BOARD_TONE: Record<string, string> = {
-  red: "border-s-red-600",
-  amber: "border-s-amber-500",
-  gold: "border-s-gold",
-};
-const COUNT_TONE: Record<string, string> = {
-  red: "bg-red-50 text-red-800",
-  amber: "bg-amber-50 text-amber-800",
-  gold: "bg-gold-soft text-gold",
-};
-
-function Board({ tone, title, count, empty, children }: { tone: string; title: string; count: number; empty: string; children: React.ReactNode }) {
+function Stat({ label, value, accent }: { label: string; value: number; accent?: boolean }) {
   return (
-    <section className={`rounded-2xl border border-s-4 border-line bg-white p-4 ${count ? BOARD_TONE[tone] : "border-s-emerald-500"}`}>
-      <h2 className="mb-1 flex items-center gap-2 font-semibold">
-        {title}
-        <span className={`rounded-full px-2 py-0.5 text-xs ${count ? COUNT_TONE[tone] : "bg-emerald-50 text-emerald-800"}`}>{count}</span>
-      </h2>
-      {count ? children : <p className="py-1 text-sm text-emerald-700">✓ {empty}</p>}
-    </section>
-  );
-}
-
-function AlertGroups({ groups, label, canWrite }: { groups: { c: Case; list: { a: Alert }[] }[]; label: (c: Case) => string; canWrite: boolean }) {
-  return (
-    <div className="divide-y divide-line">
-      {groups.map(({ c, list }) => (
-        <div key={c.id} className="py-2.5">
-          <Link href={`/cases/${c.id}`} className="text-sm font-semibold hover:text-brand">
-            {label(c)}
-          </Link>
-          <div className="ps-1">
-            {list.map(({ a }) => (
-              <AlertLine key={a.key} a={a} href={`/cases/${c.id}`} canWrite={canWrite} plain />
-            ))}
-          </div>
-        </div>
-      ))}
-    </div>
+    <Link href="/cases" className="rounded-2xl border border-line bg-white p-4 transition hover:border-brand">
+      <div className="text-sm text-muted">{label}</div>
+      <div className={`mt-1 text-3xl font-bold tabular-nums ${accent ? "text-brand" : ""}`}>{value}</div>
+    </Link>
   );
 }
