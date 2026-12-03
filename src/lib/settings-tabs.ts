@@ -6,13 +6,13 @@ export const SETTINGS_TABS = [
   ["mail", "البريد الإلكتروني"],
   ["refs", "الأرقام المرجعية والأسئلة"],
   ["templates", "قوالب Word"],
-  ["arb", "إعدادات التحكيم"],
+  ["arb", "المحكّم والملفات الجديدة"],
 ] as const;
 export type SettingsTab = (typeof SETTINGS_TABS)[number][0];
-export const SETTINGS_GROUPS: { key: "office" | "expertise" | "arbitration"; label: string; tabs: SettingsTab[] }[] = [
-  { key: "office", label: "إعدادات المكتب", tabs: ["office", "team", "mail"] },
-  { key: "expertise", label: "إعدادات الخبرة", tabs: ["refs", "templates"] },
-  { key: "arbitration", label: "إعدادات التحكيم", tabs: ["arb"] },
+export const SETTINGS_GROUPS: { key: "office" | "expertise" | "arbitration"; label: string; sub: string; tabs: SettingsTab[] }[] = [
+  { key: "office", label: "إعدادات المكتب", sub: "مشتركة بين الخبرة والتحكيم", tabs: ["office", "team", "mail"] },
+  { key: "expertise", label: "إعدادات الخبرة", sub: "لدعاوى الخبرة فقط", tabs: ["refs", "templates"] },
+  { key: "arbitration", label: "إعدادات التحكيم", sub: "لملفات التحكيم فقط", tabs: ["arb"] },
 ];
 // the groups an office sees: the office one, and one per activity it practises
 // (an arbitration-only office keeps the reference-number pattern, under its arbitration settings)
