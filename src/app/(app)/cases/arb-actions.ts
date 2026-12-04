@@ -74,16 +74,35 @@ export async function createArb(_: Res, f: FormData): Promise<Res> {
       received: s(f, "request_date"),
       claim_value: s(f, "claim_amount") ? Number(String(f.get("claim_amount")).replace(/[^\d.]/g, "")) : null,
       status: "قيد التحكيم",
+      source_file: s(f, "source_file"),
     })
     .select("id")
     .single();
   if (error) return err(error);
   const law1 = s(f, "claimant_lawyer"), law2 = s(f, "respondent_lawyer");
+  // a request read from a PDF brings each party's contacts (kept only for the names still in the form)
+  type Imported = { name: string; role: string; kind?: string; address?: string; phone?: string; email?: string; lawyer?: string; lawyer_phone?: string; lawyer_email?: string };
+  let imported: Imported[] = [];
+  try {
+    imported = JSON.parse(String(f.get("parties_json") || "[]"));
+  } catch {}
+  const contact = (name: string, role: string) => imported.find((p) => p.name === name && p.role === role);
   const parties = [
-    ...claimants.map((name, i) => ({ role: "المحتكم", name, lawyer: i === 0 ? law1 : null })),
-    ...respondents.map((name, i) => ({ role: "المحتكم ضده", name, lawyer: i === 0 ? law2 : null })),
-  ];
-  await supabase.from("parties").insert(parties.map((p, i) => ({ ...p, role: normRole(p.role), side: roleSide(p.role), kind: "شركة", case_id: c.id, office_id: ctx.officeId, sort: i })));
+    ...claimants.map((name, i) => ({ role: "المحتكم", name, lawyer: i === 0 ? law1 : contact(name, "المحتكم")?.lawyer || null })),
+    ...respondents.map((name, i) => ({ role: "المحتكم ضده", name, lawyer: i === 0 ? law2 : contact(name, "المحتكم ضده")?.lawyer || null })),
+  ].map((p) => {
+    const m = contact(p.name, p.role);
+    return {
+      ...p,
+      kind: m?.kind || "شركة",
+      phone: m?.phone || null,
+      email: m?.email || null,
+      lawyer_phone: m?.lawyer_phone || null,
+      lawyer_email: m?.lawyer_email || null,
+      ...(m?.address ? { address: m.address } : {}),
+    };
+  });
+  await supabase.from("parties").insert(parties.map((p, i) => ({ ...p, role: normRole(p.role), side: roleSide(p.role), case_id: c.id, office_id: ctx.officeId, sort: i })));
   const conflict = f.get("conflict_reviewed") === "on";
   const row: Partial<ArbCase> & { case_id: string; office_id: string } = {
     case_id: c.id,
@@ -99,6 +118,7 @@ export async function createArb(_: Res, f: FormData): Promise<Res> {
     law: s(f, "law"),
     agreement_text: s(f, "agreement_text"),
     agreement_ref: s(f, "agreement_ref"),
+    agreement_date: s(f, "agreement_date"),
     subject: s(f, "subject"),
     claim_amount: s(f, "claim_amount") ? Number(String(f.get("claim_amount")).replace(/[^\d.]/g, "")) : null,
     currency: s(f, "currency"),

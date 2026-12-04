@@ -15,6 +15,7 @@ import { Field, Modal, Msg, inputCls } from "@/components/ui";
 import Confirm2 from "@/components/confirm2";
 import ArchivePanel from "../archive";
 import { SideCard, PartyModal, TeamPanel, NotesPanel } from "../view";
+import { SourceFileLink } from "../update-pdf";
 import { saveEvent, deleteEvent, trashCase, type Res as CaseRes } from "../../actions";
 import { saveArb, saveArbForm, saveItem, conflictCheck, type Res } from "../../arb-actions";
 import Register, { QuickButton, btn, chip, panel, type RegisterCfg } from "./register";
@@ -155,6 +156,7 @@ function DataPanel({ c, a, canWrite }: P) {
     <section id="data" className={panel}>
       <div className="mb-2 flex items-center gap-3">
         <h2 className="flex-1 font-semibold">بيانات التحكيم</h2>
+        {c.source_file && <SourceFileLink caseId={c.id} />}
         {canWrite && (
           <button onClick={() => setEdit(true)} className="rounded-lg bg-ink px-4 py-1.5 text-sm font-semibold text-white hover:bg-ink-hover">
             ✎ تعديل البيانات
@@ -307,13 +309,14 @@ export function ArbFields({ a, type, setType, creating }: { a?: Partial<ArbCase>
       </Field>
       {creating && (
         <Field label="مهلة إصدار الحكم المتفق عليها (أيام)">
-          <input name="award_term_days" type="number" min={1} placeholder="إن نصّ عليها الاتفاق أو قواعد المركز" className={inputCls} />
+          <input name="award_term_days" type="number" min={1} defaultValue={a?.award_term_days ?? ""} placeholder="إن نصّ عليها الاتفاق أو قواعد المركز" className={inputCls} />
           <span className="mt-1 block text-xs text-muted">من بدء الإجراءات. إن تُركت فارغة فالمهلة شهر من إقفال باب المرافعة (المادة 31(5)).</span>
         </Field>
       )}
       <Field label="مستند اتفاق التحكيم">
         <input name="agreement_ref" defaultValue={a?.agreement_ref ?? ""} placeholder="مثال: البند 20 من عقد المقاولة المؤرخ…" className={inputCls} />
       </Field>
+      {creating && a?.agreement_date && <input type="hidden" name="agreement_date" value={a.agreement_date} />}
       {!creating && (
         <Field label="تاريخ اتفاق التحكيم">
           <input type="date" name="agreement_date" defaultValue={a?.agreement_date ?? ""} className={inputCls} />

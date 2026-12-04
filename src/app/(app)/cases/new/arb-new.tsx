@@ -6,16 +6,70 @@ import { createArb, conflictCheck, type Res } from "../arb-actions";
 import { ArbFields } from "../[id]/arb/arb-view";
 import type { ConflictHit } from "@/lib/arb";
 import { Field, Msg, inputCls } from "@/components/ui";
+import ImportPdf from "@/components/import-pdf";
+import type { ArbExtracted } from "@/lib/extract";
 
-export default function ArbNew({ suggested }: { suggested: string }) {
+const APPOINTED: Record<string, string> = { claimant: "عيّنه المحتكم", respondent: "عيّنه المحتكم ضده", parties: "باتفاق الطرفين", coarbs: "اختاره المحكّمان", institution: "عيّنه المركز" };
+
+export default function ArbNew({ suggested, officeId }: { suggested: string; officeId: string }) {
   const [res, action, pending] = useActionState<Res, FormData>(createArb, null);
   const [type, setType] = useState<"adhoc" | "institutional">("adhoc");
   const [hits, setHits] = useState<ConflictHit[] | null>(null);
   const [checking, start] = useTransition();
   const [names, setNames] = useState({ c: "", r: "", cl: "", rl: "" });
+  // a request read from a PDF fills the form; nothing is saved before «قيد طلب التحكيم»
+  const [imp, setImp] = useState<{ ex: ArbExtracted & { pages?: number; read?: number }; path: string } | null>(null);
+  const [manual, setManual] = useState(false);
   const all = [...names.c.split("\n"), ...names.r.split("\n"), names.cl, names.rl].map((x) => x.trim()).filter(Boolean);
+  const onImport = (ex: ArbExtracted, path: string) => {
+    setImp({ ex, path });
+    setType(ex.arb_type);
+    setHits(null);
+    setNames({
+      c: ex.claimants.map((p) => p.name).join("\n"),
+      r: ex.respondents.map((p) => p.name).join("\n"),
+      cl: ex.claimants.find((p) => p.lawyer)?.lawyer ?? "",
+      rl: ex.respondents.find((p) => p.lawyer)?.lawyer ?? "",
+    });
+  };
+  // the parties' contacts read from the file, matched to the names as finally written in the form
+  const partiesJson = () => {
+    if (!imp) return "";
+    const pick = (list: ArbExtracted["claimants"], text: string, role: string) =>
+      text.split("\n").map((x) => x.trim()).filter(Boolean).map((name) => ({ ...(list.find((p) => p.name === name) ?? {}), name, role }));
+    return JSON.stringify([...pick(imp.ex.claimants, names.c, "المحتكم"), ...pick(imp.ex.respondents, names.r, "المحتكم ضده")]);
+  };
+  const ex = imp?.ex;
+  if (!imp && !manual)
+    return (
+      <div className="space-y-4">
+        <ImportPdf<ArbExtracted> officeId={officeId} folder="imports" kind="arbitration" label="استيراد طلب التحكيم من ملف PDF" onDone={onImport} />
+        <button onClick={() => setManual(true)} className="text-sm text-muted underline-offset-4 hover:underline">
+          أو أدخل طلب التحكيم يدوياً
+        </button>
+      </div>
+    );
   return (
     <form action={action} className="space-y-5">
+      {imp && ex && (
+        <div className="rounded-xl border border-gold/40 bg-gold-soft p-4 text-sm leading-7">
+          <input type="hidden" name="source_file" value={imp.path} />
+          <input type="hidden" name="parties_json" value={partiesJson()} />
+          <b>استُخرجت البيانات من الملف.</b> راجع الحقول وصحّح ما يلزم، ثم اضغط «قيد طلب التحكيم». لن يُحفظ شيء قبل ذلك.
+          {ex.requestPages && <div>طلب التحكيم في الصفحات: <b>{ex.requestPages}</b></div>}
+          {(ex.pages ?? 0) > 25 && <div className="text-muted">الملف {ex.pages} صفحة؛ بُحث فيه كله ثم قُرئت بدقة {ex.read} صفحة مهمة.</div>}
+          {ex.summary && <div className="text-muted">ملخص: {ex.summary}</div>}
+          {ex.arbitrators.length > 0 && (
+            <div className="text-muted">
+              المحكّمون المذكورون في الملف: {ex.arbitrators.map((a) => a.name + (APPOINTED[a.appointed_by] ? ` (${APPOINTED[a.appointed_by]})` : "")).join("، ")}. أضفهم في «هيئة التحكيم» بعد القيد.
+            </div>
+          )}
+          {ex.warnings && <div className="text-amber-800">⚠ {ex.warnings}</div>}
+          <button type="button" onClick={() => { setImp(null); setManual(false); }} className="mt-1 text-xs text-muted underline-offset-4 hover:underline">
+            ملف آخر
+          </button>
+        </div>
+      )}
       <section className="rounded-2xl border border-line bg-white p-5">
         <h2 className="mb-3 font-semibold">1. الطلب والأطراف</h2>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -37,7 +91,7 @@ export default function ArbNew({ suggested }: { suggested: string }) {
             <input name="respondent_lawyer" value={names.rl} onChange={(e) => setNames({ ...names, rl: e.target.value })} className={inputCls} />
           </Field>
         </div>
-        <p className="mt-2 text-xs text-muted">العناوين والبريد والهواتف تُكمل من صفحة الملف بعد إنشائه.</p>
+        <p className="mt-2 text-xs text-muted">{imp ? "العناوين والبريد والهواتف المقروءة من الملف تُحفظ مع كل طرف، وتُراجع من صفحة الملف بعد إنشائه." : "العناوين والبريد والهواتف تُكمل من صفحة الملف بعد إنشائه."}</p>
       </section>
 
       <section className="rounded-2xl border border-line bg-white p-5">
@@ -74,7 +128,22 @@ export default function ArbNew({ suggested }: { suggested: string }) {
       <section className="rounded-2xl border border-line bg-white p-5">
         <h2 className="mb-3 font-semibold">3. التحكيم واتفاقه</h2>
         <div className="grid gap-3 sm:grid-cols-2">
-          <ArbFields type={type} setType={setType} creating />
+          <ArbFields
+            key={imp?.path ?? "manual"}
+            a={
+              ex
+                ? {
+                    institution: ex.institution, inst_case_no: ex.inst_case_no, rules: ex.rules, tribunal_size: ex.tribunal_size ?? undefined,
+                    seat: ex.seat, language: ex.language, law: ex.law, subject: ex.subject, claim_amount: ex.claim_amount, currency: ex.currency,
+                    request_date: ex.request_date, agreement_ref: ex.agreement_ref, agreement_date: ex.agreement_date || null, agreement_text: ex.agreement_text,
+                    award_term_days: ex.award_term_days,
+                  }
+                : undefined
+            }
+            type={type}
+            setType={setType}
+            creating
+          />
         </div>
       </section>
 

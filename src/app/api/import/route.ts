@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { extractCase } from "@/lib/extract";
+import { extractArb, extractCase } from "@/lib/extract";
 
 // A long bundled PDF can take Claude a minute or two to read.
 export const maxDuration = 300;
@@ -10,7 +10,7 @@ export async function POST(req: NextRequest) {
   const supabase = await createClient();
   const { data: u } = await supabase.auth.getUser();
   if (!u.user) return NextResponse.json({ error: "سجّل الدخول أولاً." }, { status: 401 });
-  const { path } = (await req.json().catch(() => ({}))) as { path?: string };
+  const { path, kind } = (await req.json().catch(() => ({}))) as { path?: string; kind?: string };
   const officeId = path?.split("/")[0];
   if (!path || !officeId) return NextResponse.json({ error: "مسار الملف غير صحيح." }, { status: 400 });
   // the storage policies already restrict reads to members of that office; check the role for writing too
@@ -21,8 +21,14 @@ export async function POST(req: NextRequest) {
   if (error || !file) return NextResponse.json({ error: "تعذّر قراءة الملف من التخزين." }, { status: 404 });
   try {
     const b64 = Buffer.from(await file.arrayBuffer()).toString("base64");
-    const ex = await extractCase(b64);
-    await supabase.from("activity").insert({ office_id: officeId, action: "استيراد ملف PDF", detail: { name: `${path.split("/").pop()} · قُرئت ${ex.read} من ${ex.pages} صفحة`, ref: ex.case_no } });
+    // an arbitration request is read with its own questions (parties, agreement, tribunal)
+    const arb = kind === "arbitration";
+    const ex = arb ? await extractArb(b64) : await extractCase(b64);
+    await supabase.from("activity").insert({
+      office_id: officeId,
+      action: arb ? "استيراد طلب تحكيم من PDF" : "استيراد ملف PDF",
+      detail: { name: `${path.split("/").pop()} · قُرئت ${ex.read} من ${ex.pages} صفحة`, ...("case_no" in ex ? { ref: ex.case_no } : {}), side: arb ? "arbitration" : "expertise" },
+    });
     return NextResponse.json({ ok: true, ex });
   } catch (e) {
     const msg = (e as Error).message || "";

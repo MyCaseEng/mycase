@@ -11,7 +11,7 @@ export default async function NewCasePage() {
     return (
       <div className="max-w-4xl space-y-5">
         <h1 className="text-2xl font-bold">قيد طلب تحكيم</h1>
-        <ArbNew suggested={await nextArbNo()} />
+        <ArbNew suggested={await nextArbNo()} officeId={ctx.officeId} />
       </div>
     );
   const cases = await listCases(ctx.officeId);
