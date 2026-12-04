@@ -96,18 +96,51 @@ export async function sendWith(p: Provider, refresh: string, m: Outgoing): Promi
   if (p === "google") {
     // the sender's name with the address (a bare address looks less trustworthy to mail filters)
     const from = m.fromEmail ? (m.fromName ? `=?UTF-8?B?${Buffer.from(m.fromName, "utf8").toString("base64")}?= <${m.fromEmail}>` : m.fromEmail) : undefined;
-    const raw = Buffer.from(buildEml(m.to, m.cc.join(", "), m.subject, m.body, m.attachments, false, from), "utf8").toString("base64url");
-    res = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", { method: "POST", headers: { ...auth, "Content-Type": "application/json" }, body: JSON.stringify({ raw }), cache: "no-store" });
+    // the upload endpoint takes the whole message (up to 35 MB), attachments included
+    const eml = buildEml(m.to, m.cc.join(", "), m.subject, m.body, m.attachments, false, from);
+    res = await fetch("https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=media", { method: "POST", headers: { ...auth, "Content-Type": "message/rfc822" }, body: eml, cache: "no-store" });
   } else {
     const rc = (a: string[]) => a.map((address) => ({ emailAddress: { address } }));
-    const message = {
-      subject: m.subject,
-      body: { contentType: "HTML", content: mailHtml(m.body) },
-      toRecipients: rc(m.to),
-      ccRecipients: rc(m.cc),
-      attachments: m.attachments.map((a) => ({ "@odata.type": "#microsoft.graph.fileAttachment", name: a.name, contentType: a.type, contentBytes: a.b64 })),
-    };
-    res = await fetch("https://graph.microsoft.com/v1.0/me/sendMail", { method: "POST", headers: { ...auth, "Content-Type": "application/json" }, body: JSON.stringify({ message, saveToSentItems: true }), cache: "no-store" });
+    const att = (a: MailAtt) => ({ "@odata.type": "#microsoft.graph.fileAttachment", name: a.name, contentType: a.type, contentBytes: a.b64 });
+    const base = { subject: m.subject, body: { contentType: "HTML", content: mailHtml(m.body) }, toRecipients: rc(m.to), ccRecipients: rc(m.cc) };
+    const size = (a: MailAtt) => (a.b64.length * 3) / 4;
+    if (m.attachments.reduce((n, a) => n + size(a), 0) <= 2.5 * 1048576) {
+      res = await fetch("https://graph.microsoft.com/v1.0/me/sendMail", { method: "POST", headers: { ...auth, "Content-Type": "application/json" }, body: JSON.stringify({ message: { ...base, attachments: m.attachments.map(att) }, saveToSentItems: true }), cache: "no-store" });
+    } else {
+      // large attachments: a draft, each big file uploaded in pieces, then the draft is sent
+      const G = "https://graph.microsoft.com/v1.0/me/messages";
+      const d = await fetch(G, { method: "POST", headers: { ...auth, "Content-Type": "application/json" }, body: JSON.stringify(base), cache: "no-store" });
+      if (!d.ok) res = d;
+      else {
+        const { id } = (await d.json()) as { id: string };
+        let fail: Response | null = null;
+        for (const a of m.attachments) {
+          if (fail) break;
+          if (size(a) <= 2.5 * 1048576) {
+            const r = await fetch(`${G}/${id}/attachments`, { method: "POST", headers: { ...auth, "Content-Type": "application/json" }, body: JSON.stringify(att(a)), cache: "no-store" });
+            if (!r.ok) fail = r;
+            continue;
+          }
+          const buf = Buffer.from(a.b64, "base64");
+          const s = await fetch(`${G}/${id}/attachments/createUploadSession`, {
+            method: "POST",
+            headers: { ...auth, "Content-Type": "application/json" },
+            body: JSON.stringify({ AttachmentItem: { attachmentType: "file", name: a.name, size: buf.length, contentType: a.type } }),
+            cache: "no-store",
+          });
+          if (!s.ok) { fail = s; break; }
+          const { uploadUrl } = (await s.json()) as { uploadUrl: string };
+          const CH = 10 * 327680; // pieces in multiples of 320 KiB
+          for (let i = 0; i < buf.length; i += CH) {
+            const part = buf.subarray(i, Math.min(buf.length, i + CH));
+            const u = await fetch(uploadUrl, { method: "PUT", headers: { "Content-Length": String(part.length), "Content-Range": `bytes ${i}-${i + part.length - 1}/${buf.length}` }, body: part, cache: "no-store" });
+            if (!u.ok) { fail = u; break; }
+          }
+        }
+        res = fail ?? (await fetch(`${G}/${id}/send`, { method: "POST", headers: auth, cache: "no-store" }));
+        if (fail) await fetch(`${G}/${id}`, { method: "DELETE", headers: auth, cache: "no-store" }).catch(() => null);
+      }
+    }
   }
   if (!res.ok) {
     const j = await res.json().catch(() => ({}));

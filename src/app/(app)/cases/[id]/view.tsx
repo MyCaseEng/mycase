@@ -7,6 +7,7 @@ import QuestionsPanel from "./questions";
 import ArchivePanel from "./archive";
 import EventMail from "./event-mail";
 import PlaceFields from "./place-fields";
+import JudgmentFile from "./judgment-file";
 import DocsPanel from "./docs";
 import MoneyPanel from "./money";
 import BundlePanel from "./bundle";
@@ -64,6 +65,7 @@ export default function CaseView({ officeId, c, members, notes, letters, alerts,
             <DeliverButton c={c} delivered={delivered} />
             <UpdateFromPdf c={c} officeId={officeId} />
             {c.source_file && <SourceFileLink caseId={c.id} />}
+            <JudgmentFile caseId={c.id} canWrite={canWrite} />
             {isExpert && (
               <>
                 <form action={trashCase.bind(null, c.id)} id="trash" />

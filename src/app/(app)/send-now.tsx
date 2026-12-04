@@ -5,7 +5,8 @@ import Link from "next/link";
 import type { MailAtt } from "@/lib/docx";
 import { getOfficeMail, sendMailNow, type OfficeMail } from "./mail-actions";
 
-export type Outgoing = { to: string[]; cc: string; subject: string; body: string; attachments?: MailAtt[]; what: string };
+// files: PDFs already in the case's storage folder, read by the server when sending
+export type Outgoing = { to: string[]; cc: string; subject: string; body: string; attachments?: MailAtt[]; files?: { path: string; name: string }[]; what: string };
 
 // The office mailbox and the automatic CC list, fetched once per email window.
 export function useOfficeMail() {

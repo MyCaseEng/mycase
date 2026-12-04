@@ -15,6 +15,7 @@ import { makeForm } from "../form-loader";
 import { caseRef, srcOf } from "@/lib/format";
 import { logDoc, setLetterSendTo } from "../doc-actions";
 import SendNow, { useAutoCc, useOfficeMail } from "../../send-now";
+import MailFiles, { allBytes, forSending, type MailFile } from "./mail-files";
 
 const panel = "rounded-2xl border border-line bg-white p-5";
 
@@ -249,6 +250,9 @@ function MailModal({ c, l, refText, office, onClose }: { c: Case; l: QLetter; re
     const name = safeName(`أسئلة الخبير ${normRole(p?.role)} ${c.case_no ?? ""} ${l.letter_date}`) + ".docx";
     return { name, type: DOCX_MIME, b64: bufToB64(await blob.arrayBuffer()) };
   };
+  const letterName = `أسئلة الخبير ${normRole(p?.role)} ${c.case_no ?? ""} ${l.letter_date}`;
+  // the Word letter made by the platform is attached until the signed PDF is added
+  const [files, setFiles] = useState<MailFile[]>([{ key: "word", name: safeName(letterName) + ".docx", size: 0, on: true, make: () => attachment() }]);
   const markDone = () =>
     start(async () => {
       await setLetterSendTo(c.id, l.id, toLawyer ? "lawyer" : "party");
@@ -259,7 +263,7 @@ function MailModal({ c, l, refText, office, onClose }: { c: Case; l: QLetter; re
     if (!to.length) return setErr("اختر مرسلاً إليه واحداً على الأقل.");
     setBusy(true);
     try {
-      const eml = buildEml(to, cc, subject, body, [await attachment()]);
+      const eml = buildEml(to, cc, subject, body, await allBytes(files));
       saveBlob(safeName(`إيميل ${subject}`).slice(0, 80) + ".eml", new Blob([eml], { type: "message/rfc822" }));
       markDone();
       onClose();
@@ -270,7 +274,7 @@ function MailModal({ c, l, refText, office, onClose }: { c: Case; l: QLetter; re
   }
   return (
     <Modal title={`إيميل أسئلة الخبير · ${p?.name ?? ""}`} onClose={onClose} width="max-w-3xl">
-      <p className="mb-3 text-sm text-muted">يُرسل الإيميل مباشرة من بريد المكتب المربوط، أو يُنزَّل ملف مسودة (.eml) يفتح في Outlook، وفي الحالتين خطاب الأسئلة (Word) مرفق. بعدها يُعلَّم الخطاب «تم الإرسال».</p>
+      <p className="mb-3 text-sm text-muted">يُرسل الإيميل مباشرة من بريد المكتب المربوط، أو يُنزَّل ملف مسودة (.eml) يفتح في Outlook، وفي الحالتين مع المرفقات المختارة أدناه. بعدها يُعلَّم الخطاب «تم الإرسال».</p>
       {p?.lawyer && (
         <label className="mb-2 flex items-center gap-2 text-sm">
           <input type="checkbox" checked={toLawyer} onChange={(e) => { setToLawyer(e.target.checked); const v = qLetterVars(c, { ...l, send_to: e.target.checked ? "lawyer" : "party" }, refText, office); setBody(qMailBody(c, l, refText, office, v.addr)); }} /> مخاطبة المحامي ({p.lawyer}) بصفته وكيل الطرف
@@ -295,6 +299,7 @@ function MailModal({ c, l, refText, office, onClose }: { c: Case; l: QLetter; re
         <span className="text-muted">النص</span>
         <textarea rows={12} value={body} onChange={(e) => setBody(e.target.value)} className={inputCls + " leading-7"} />
       </label>
+      <MailFiles caseId={c.id} letterId={l.id} letterName={letterName} files={files} setFiles={setFiles} />
       {err && <p className="mt-2 text-sm text-red-700">{err}</p>}
       <div className="mt-4 flex flex-wrap gap-2">
         <SendNow
@@ -304,12 +309,12 @@ function MailModal({ c, l, refText, office, onClose }: { c: Case; l: QLetter; re
           prepare={async () => {
             const to = recipients();
             if (!to.length) return "اختر مرسلاً إليه واحداً على الأقل.";
-            return { to, cc, subject, body, attachments: [await attachment()], what: `أسئلة الخبير إلى ${p?.name ?? ""}` };
+            return { to, cc, subject, body, ...(await forSending(files)), what: `أسئلة الخبير إلى ${p?.name ?? ""}` };
           }}
           onSent={() => (markDone(), onClose())}
         />
         <button disabled={busy} onClick={download} className="rounded-lg bg-ink hover:bg-ink-hover px-5 py-2 font-semibold text-white disabled:opacity-60">
-          تنزيل مسودة Outlook مع المرفق
+          تنزيل مسودة Outlook مع المرفقات
         </button>
         <button onClick={() => navigator.clipboard.writeText(subject + "\n\n" + body)} className="rounded-lg border border-line px-4 py-2">
           نسخ النص

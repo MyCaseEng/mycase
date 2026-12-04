@@ -54,7 +54,7 @@ export async function saveMailCc(_: unknown, form: FormData): Promise<{ ok: bool
 
 export async function sendMailNow(
   caseId: string | null,
-  m: { to: string[]; cc: string; subject: string; body: string; attachments?: MailAtt[]; what: string }
+  m: { to: string[]; cc: string; subject: string; body: string; attachments?: MailAtt[]; files?: { path: string; name: string }[]; what: string }
 ): Promise<{ ok: boolean; text: string }> {
   const ctx = await getCtx();
   if (ctx.role === "viewer") return { ok: false, text: "حسابك للمشاهدة فقط." };
@@ -80,7 +80,20 @@ export async function sendMailNow(
     return { ok: false, text: "انتهى ربط بريد المكتب. يعيد مدير المكتب ربطه من الإعدادات ← البريد الإلكتروني." };
   }
   const fromName = office?.expert_name || office?.name || undefined;
-  const r = await sendWith(acc.provider as Provider, refresh, { to, cc, subject: m.subject.trim(), body: m.body, attachments: m.attachments ?? [], fromName, fromEmail: acc.email });
+  // stored PDFs (judgment, signed letter, other files) are read from the case's storage folder, never from the page
+  const attachments: MailAtt[] = [...(m.attachments ?? [])];
+  if (m.files?.length) {
+    const supabase = await createClient();
+    for (const f of m.files) {
+      if (!f.path.startsWith(ctx.officeId + "/")) return { ok: false, text: "مرفق غير صالح." };
+      const { data, error } = await supabase.storage.from("case-files").download(f.path);
+      if (error || !data) return { ok: false, text: `تعذّر قراءة المرفق «${f.name}».` };
+      attachments.push({ name: f.name, type: "application/pdf", b64: Buffer.from(await data.arrayBuffer()).toString("base64") });
+    }
+  }
+  const bytes = attachments.reduce((n, a) => n + (a.b64.length * 3) / 4, 0);
+  if (bytes > 24 * 1048576) return { ok: false, text: "المرفقات أكبر من حد البريد (25 ميغابايت). ألغِ بعضها وضع رابط WeTransfer في النص." };
+  const r = await sendWith(acc.provider as Provider, refresh, { to, cc, subject: m.subject.trim(), body: m.body, attachments, fromName, fromEmail: acc.email });
   if (!r.ok) {
     console.error("mail send", acc.provider, r.error);
     // a mailbox that cannot send is removed, so the settings page offers to connect it again
@@ -99,7 +112,7 @@ export async function sendMailNow(
     office_id: ctx.officeId,
     action: `أرسل إيميل ${m.what}`,
     case_id: caseId,
-    detail: { name: `من ${acc.email} إلى ${to.join("، ")}${cc.length ? ` · نسخة: ${cc.join("، ")}` : ""}${m.attachments?.length ? ` · ${m.attachments.map((a) => a.name).join("، ")}` : ""}` },
+    detail: { name: `من ${acc.email} إلى ${to.join("، ")}${cc.length ? ` · نسخة: ${cc.join("، ")}` : ""}${attachments.length ? ` · ${attachments.map((a) => a.name).join("، ")}` : ""}` },
   });
   return { ok: true, text: `أُرسل الإيميل من ${acc.email} ✓` };
 }
