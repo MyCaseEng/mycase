@@ -194,11 +194,12 @@ export function caseDocs(c: Case, letters: QLetter[], refs: Ref[]): DocItem[] {
   main.forEach((p) =>
     L.push({ key: `start-${p.id}`, kind: "start", party: p, label: `إخطار ${lilRole(p.role)} ببدء المأمورية`, sub: p.name, ref: live.find((r) => r.category === "إخطار بدء المأمورية" && (r.title ?? "").includes(p.name)), category: "إخطار بدء المأمورية" })
   );
+  // 02: one questions letter per party, prepared here (template questions, or those of the party's last letter);
+  // it is sent from «المراسلات الإجرائية»
   main.forEach((p) => {
-    const qs = letters.filter((l) => l.party_id === p.id);
-    if (qs.length)
-      qs.forEach((l) => L.push({ key: `q-${l.id}`, kind: "q", qLetter: l, party: p, label: `أسئلة واستفسارات الخبير ${lilRole(p.role)}`, sub: `${fmtD(l.letter_date)} · ${p.name}`, ref: live.find((r) => r.id === l.ref_id), category: "أسئلة واستفسارات" }));
-    else L.push({ key: `qs-${p.id}`, kind: "qsetup", party: p, label: `أسئلة واستفسارات الخبير ${lilRole(p.role)}`, sub: `لم تُجهَّز بعد · ${p.name}` });
+    const last = letters.filter((l) => l.party_id === p.id && (!l.kind || l.kind === "questions")).slice(-1)[0];
+    const r = live.filter((x) => x.category === "أسئلة واستفسارات" && (x.title ?? "").includes(p.name)).sort((a, b) => b.issued_at.localeCompare(a.issued_at))[0];
+    L.push({ key: `q-${p.id}`, kind: "q", qLetter: last, party: p, label: `أسئلة واستفسارات الخبير ${lilRole(p.role)}`, sub: r ? `${fmtD(r.issued_at)} · ${p.name}` : p.name, ref: r, category: "أسئلة واستفسارات" });
   });
   const evs = c.events.filter((e) => e.type !== "جلسة").sort((a, b) => (a.date + (a.time ?? "")).localeCompare(b.date + (b.time ?? "")));
   const metWith = new Set<string>();

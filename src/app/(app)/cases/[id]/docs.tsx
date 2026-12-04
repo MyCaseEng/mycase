@@ -13,9 +13,9 @@ import { issueRef } from "../../refs/actions";
 
 const panel = "rounded-2xl border border-line bg-white p-5";
 
-type Props = { c: Case; letters: QLetter[]; refs: Ref[]; prefix: string; office: OfficeInfo; procRows: ProcRow[]; nums?: Map<string, number>; canWrite: boolean; replyDays: number; onQuestions: () => void };
+type Props = { c: Case; letters: QLetter[]; refs: Ref[]; prefix: string; office: OfficeInfo; procRows: ProcRow[]; nums?: Map<string, number>; canWrite: boolean; replyDays: number; qTemplate: string[] };
 
-export default function DocsPanel({ c, letters, refs, prefix, office, procRows, nums, canWrite, replyDays, onQuestions }: Props) {
+export default function DocsPanel({ c, letters, refs, prefix, office, procRows, nums, canWrite, replyDays, qTemplate }: Props) {
   const docs = useMemo(() => caseDocs(c, letters, refs), [c, letters, refs]);
   const [job, setJob] = useState<EditorJob | null>(null);
   const [letter, setLetter] = useState<LetterKey | null>(null);
@@ -23,10 +23,14 @@ export default function DocsPanel({ c, letters, refs, prefix, office, procRows, 
   // every document is one of the platform's standard forms, unless the office uploaded its own template for it;
   // it opens in the preview first, where the fields and any paragraph can be edited before the Word file is made
   function open(d: DocItem) {
-    if (d.kind === "qsetup") return onQuestions();
     if (d.kind === "letter") return setLetter(d.letter!);
     const build = (ref: string): Filled => {
-      if (d.kind === "q" && d.qLetter) return questionsForm(c, d.qLetter, office, ref);
+      if (d.kind === "q" && d.party) {
+        // the letter of today: the reply period is the office's (5 days); the questions are edited in the preview
+        const due = new Date(Date.now() + replyDays * 86400000).toISOString().slice(0, 10);
+        const l = { id: "", party_id: d.party.id, addressee: null, letter_date: todayStr(), days: replyDays, due, questions: d.qLetter?.questions.length ? d.qLetter.questions : qTemplate, ref_id: null, sent_at: null, reply_type: null, reply_date: null, reply_note: null } as QLetter;
+        return questionsForm(c, l, office, ref);
+      }
       if (d.kind === "start" && d.party) return startForm(c, d.party, office, ref, replyDays);
       if (d.kind === "meet" || d.kind === "insp") return minutesForm(c, d.ev, office, ref, d.party ? [d.party] : d.parties, d.kind === "insp" ? "inspection" : "meeting");
       if (d.kind === "receipt" || d.kind === "handover") return documentsForm(d.kind, c, office);
@@ -56,7 +60,7 @@ export default function DocsPanel({ c, letters, refs, prefix, office, procRows, 
           <button
             key={d.key}
             onClick={() => open(d)}
-            className={`rounded-xl border p-3 text-right transition hover:border-brand ${d.stub || d.kind === "qsetup" ? "border-dashed border-line opacity-70" : "border-line"}`}
+            className={`rounded-xl border p-3 text-right transition hover:border-brand ${d.stub ? "border-dashed border-line opacity-70" : "border-line"}`}
           >
             <div className="text-sm font-semibold">{d.label}</div>
             <div className="text-xs text-muted">{d.sub}</div>

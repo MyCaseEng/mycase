@@ -147,3 +147,29 @@ export async function issueLetterRef(caseId: string, id: string, partyName: stri
   revalidatePath(`/cases/${caseId}`);
   return r;
 }
+
+// «المراسلات الإجرائية»: a letter sent to one party (by email from the platform, or recorded after sending it otherwise).
+// The letter itself is prepared, numbered and signed in «مستندات ونماذج الخبير»; here only its sending is kept.
+export async function recordSent(
+  caseId: string,
+  m: { kind: string; title: string | null; partyId: string; letterDate: string; needsReply: boolean; days: number; sendTo: "party" | "lawyer"; files: string[] }
+): Promise<QRes> {
+  const ctx = await getCtx();
+  if (ctx.role === "viewer") return { ok: false, text: "حسابك للمشاهدة فقط." };
+  const supabase = await createClient();
+  const { data: p } = await supabase.from("parties").select("name").eq("id", m.partyId).eq("case_id", caseId).maybeSingle();
+  const base = {
+    case_id: caseId, office_id: ctx.officeId, party_id: m.partyId, addressee: p ? addressee(p.name) : null,
+    letter_date: m.letterDate, days: m.days, due: m.needsReply ? addDays(m.letterDate, m.days) : null, questions: [],
+    sent_at: new Date().toISOString(), send_to: m.sendTo,
+  };
+  let { error } = await supabase.from("question_letters").insert({ ...base, kind: m.kind, title: m.kind === "other" ? m.title : null, needs_reply: m.needsReply, sent_files: m.files });
+  // before update 0035 only the questions letters can be kept
+  if (error && /kind|needs_reply|title|sent_files/.test(error.message)) {
+    if (m.kind !== "questions") return { ok: false, text: NEED_0035 };
+    ({ error } = await supabase.from("question_letters").insert(base));
+  }
+  if (error) return { ok: false, text: error.message };
+  await done(caseId, `إرسال مراسلة: ${m.title ?? "مراسلة"}`, { name: p?.name });
+  return { ok: true, text: "سُجّلت المراسلة." };
+}

@@ -37,7 +37,6 @@ export default function CaseView({ officeId, c, members, notes, letters, corr, a
   useEffect(() => {
     if (c.is_sample) try { localStorage.setItem("mc-sample-seen", "1"); } catch {}
   }, [c.is_sample]);
-  const [qSetup, setQSetup] = useState(false);
   const delivered = !!c.report_date;
   return (
     <div className="mx-auto max-w-6xl space-y-5">
@@ -53,8 +52,8 @@ export default function CaseView({ officeId, c, members, notes, letters, corr, a
       )}
       <DataPanel c={c} canWrite={canWrite} />
       <MoneyPanel c={c} officeId={officeId} canWrite={canWrite} />
-      <DocsPanel c={c} letters={letters} refs={refs} prefix={settings.refPrefix} office={office} procRows={procRows} nums={nums} canWrite={canWrite} replyDays={settings.defaultReplyDays} onQuestions={() => { setQSetup(true); document.getElementById("questions")?.scrollIntoView({ behavior: "smooth" }); }} />
-      <QuestionsPanel c={c} letters={corr} refs={refs} settings={settings} office={office} canWrite={canWrite} openSetup={qSetup} onSetupClose={() => setQSetup(false)} />
+      <DocsPanel c={c} letters={letters} refs={refs} prefix={settings.refPrefix} office={office} procRows={procRows} nums={nums} canWrite={canWrite} replyDays={settings.defaultReplyDays} qTemplate={Object.values(settings.qTemplates)[0] ?? []} />
+      <QuestionsPanel c={c} letters={corr} refs={refs} settings={settings} office={office} canWrite={canWrite} />
       <EventsPanel c={c} canWrite={canWrite} office={office} />
       <BundlePanel c={c} letters={letters} office={office} officeId={officeId} bundle={bundle} canWrite={canWrite} />
       <ArchivePanel c={c} refs={refs} members={members} prefix={settings.refPrefix} canWrite={canWrite} />
