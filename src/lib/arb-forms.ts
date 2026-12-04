@@ -37,12 +37,20 @@ const where = (e: Ev | undefined, office: OfficeInfo) => {
   if (/^https?:\/\//i.test(p) || /zoom|teams|meet\.google|عن بعد|عن بُعد/i.test(p)) return "اجتماع عن بُعد عبر الرابط المرسل للأطراف";
   return p;
 };
+// the profession alone: a name (or the word «المحكّم») typed into it is dropped, so the letterhead never repeats the name
+export const professionOf = (office: { expertName?: string; profession?: string }) => {
+  let t = (office.profession ?? "").trim();
+  const name = (office.expertName ?? "").trim();
+  if (name) t = t.split(name).join(" ");
+  t = t.replace(/^\s*(ال)?محك[ّ]?م\s*(\/|:|-|—)?\s*/, "").replace(/\s{2,}/g, " ").replace(/^[\s—\-/:]+|[\s—\-/:]+$/g, "").trim();
+  return t;
+};
 export const arbSignRole = (a: ArbCase) => (a.my_role === "chair" ? "رئيس هيئة التحكيم" : a.my_role === "co" ? "عضو هيئة التحكيم" : a.my_role === "secretary" ? "أمين سر هيئة التحكيم" : "المحكّم");
 
 // the members of the tribunal, as the award must state them (Art. 31(3))
 function tribunalLines(a: ArbCase, items: ArbItem[], office: OfficeInfo) {
   const ms = itemsOf(items, "member");
-  if (!ms.length) return [`${arbSignRole(a)}: ${office.expertName || D}${office.profession ? " — " + office.profession : ""}`];
+  if (!ms.length) return [`${arbSignRole(a)}: ${office.expertName || D}${professionOf(office) ? " — " + professionOf(office) : ""}`];
   return ms.map((m) => {
     const d = m.data as Record<string, string | undefined>;
     return [
@@ -72,7 +80,7 @@ export function arbCommon(c: Case, a: ArbCase, items: ArbItem[], office: OfficeI
   const dl = awardDeadline(a, items);
   return {
     LH_OFFICE: office.name || "",
-    LH_LINE2: [office.expertName, office.profession, office.arbReg ? `رقم القيد في جدول المحكّمين: ${office.arbReg}` : office.reg ? `رقم القيد: ${office.reg}` : ""].filter(Boolean).join(" — "),
+    LH_LINE2: [office.expertName, professionOf(office), office.arbReg ? `رقم القيد في جدول المحكّمين: ${office.arbReg}` : office.reg ? `رقم القيد: ${office.reg}` : ""].filter(Boolean).join(" — "),
     LH_LINE3: [office.address, countryName(office.country), office.phone, office.email].filter(Boolean).join(" — "),
     SIGN: `${arbSignRole(a)} / ${office.expertName || D}`,
     SIGN_ROLE: arbSignRole(a),

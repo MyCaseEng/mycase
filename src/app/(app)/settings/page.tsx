@@ -2,7 +2,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getCtx } from "@/lib/office";
 import { FORM_KINDS } from "@/lib/forms";
-import { ARB_FORM_KINDS } from "@/lib/arb-forms";
+import { ARB_FORM_KINDS, professionOf } from "@/lib/arb-forms";
 import { SRCS } from "@/lib/format";
 import TemplateRow from "./template-row";
 import RefPatternField from "./ref-pattern";
@@ -34,7 +34,7 @@ async function saveOffice(_: unknown, form: FormData): Promise<{ ok: boolean; te
   if (form.has("arb_reg")) {
     const { error: e1 } = await supabase
       .from("offices")
-      .update({ arb_reg: String(form.get("arb_reg") || "").trim() || null, arb_centers: String(form.get("arb_centers") || "").trim() || null, arb_profession: String(form.get("arb_profession") || "").trim() || null })
+      .update({ arb_reg: String(form.get("arb_reg") || "").trim() || null, arb_centers: String(form.get("arb_centers") || "").trim() || null, arb_profession: professionOf({ expertName: String(form.get("expert") || ""), profession: String(form.get("arb_profession") || "") }) || null })
       .eq("id", ctx.officeId);
     if (e1) return { ok: false, text: /arb_/.test(e1.message) ? "يلزم تشغيل تحديث قاعدة البيانات 0032 أولاً." : "تعذّر الحفظ: " + e1.message };
   }
