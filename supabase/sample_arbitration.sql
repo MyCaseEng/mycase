@@ -1,10 +1,10 @@
 -- CaseOrder — a sample arbitration file (invented data) for one office.
--- Before running: write your office's name exactly as in «الإعدادات ← بيانات المكتب» on the line below.
--- Run once in Supabase → SQL Editor. It refuses to run if the name matches no office or more than one.
+-- Run once in Supabase → SQL Editor, as it is. It goes into the office that practises arbitration;
+-- if there are several such offices it stops and lists their names: then write the right name on the line below.
 
 do $$
 declare
-  office_name text := 'اكتب هنا اسم مكتبك';   -- ← change this line only
+  office_name text := '';   -- ← leave empty, or write the office name if asked
   o offices;
   n int;
   owner uuid;
@@ -14,10 +14,21 @@ declare
   d date := (now() at time zone 'Asia/Qatar')::date;
   y int := extract(year from now())::int;
 begin
-  select count(*) into n from offices where trim(name) = trim(office_name);
-  if n = 0 then raise exception 'لا يوجد مكتب بهذا الاسم: %', office_name; end if;
-  if n > 1 then raise exception 'يوجد أكثر من مكتب بهذا الاسم: %', office_name; end if;
-  select * into o from offices where trim(name) = trim(office_name);
+  if trim(office_name) = '' then
+    -- no name given: the one office that practises arbitration
+    select count(*) into n from offices where 'arbitration' = any(activities);
+    if n = 0 then raise exception 'لا يوجد مكتب فعّل التحكيم. فعّله من الإعدادات ← بيانات المكتب ← نشاط المكتب.'; end if;
+    if n > 1 then
+      raise exception 'يوجد أكثر من مكتب فيه التحكيم: %. اكتب اسم مكتبك في السطر office_name ثم أعد التشغيل.',
+        (select string_agg('«' || name || '»', '، ') from offices where 'arbitration' = any(activities));
+    end if;
+    select * into o from offices where 'arbitration' = any(activities);
+  else
+    select count(*) into n from offices where trim(name) = trim(office_name);
+    if n = 0 then raise exception 'لا يوجد مكتب بهذا الاسم: %', office_name; end if;
+    if n > 1 then raise exception 'يوجد أكثر من مكتب بهذا الاسم: %', office_name; end if;
+    select * into o from offices where trim(name) = trim(office_name);
+  end if;
   select user_id into owner from members where office_id = o.id and role = 'admin' and is_active order by created_at limit 1;
 
   insert into cases (office_id, created_by, is_sample, kind, case_no, case_type, category, authority, mission, received, claim_value, status)
