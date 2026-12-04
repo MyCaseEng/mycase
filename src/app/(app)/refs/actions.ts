@@ -6,8 +6,9 @@ import { getSettings } from "@/lib/settings";
 import { refText, showRef, type Ref } from "@/lib/refs";
 
 const NO_REG = "أدخل رقم قيد الخبير من «الإعدادات» أولًا، لأنه جزء من الرقم المرجعي.";
+const NO_ARB_REG = "أدخل رقم قيد المحكّم من «الإعدادات» ← «بيانات المكتب» أولًا، لأنه جزء من الرقم المرجعي للتحكيم.";
 const refError = (e: { code?: string; message: string }) =>
-  e.message.includes("NO_REG") ? NO_REG : e.code === "42501" ? "لا تملك صلاحية إصدار الأرقام." : e.message;
+  e.message.includes("NO_ARB_REG") ? NO_ARB_REG : e.message.includes("NO_REG") ? NO_REG : e.code === "42501" ? "لا تملك صلاحية إصدار الأرقام." : e.message;
 
 export type IssueRes = { ok: boolean; text: string; ref?: string; id?: string } | null;
 
@@ -15,13 +16,10 @@ export type IssueRes = { ok: boolean; text: string; ref?: string; id?: string } 
 export async function issueRef(caseId: string | null, category: string, title: string | null, eventId: string | null = null): Promise<IssueRes> {
   const ctx = await getCtx();
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("issue_ref_number", {
-    p_office: ctx.officeId,
-    p_category: category,
-    p_case: caseId,
-    p_event: eventId,
-    p_title: title,
-  });
+  const args = { p_office: ctx.officeId, p_category: category, p_case: caseId, p_event: eventId, p_title: title };
+  // the side decides the pattern and the sequence (update 0033); before that update the function has no p_side
+  let { data, error } = await supabase.rpc("issue_ref_number", { ...args, p_side: ctx.mode });
+  if (error && /p_side|function|schema cache/i.test(error.message)) ({ data, error } = await supabase.rpc("issue_ref_number", args));
   if (error) return { ok: false, text: refError(error) };
   const r = data as Ref;
   const s = await getSettings(ctx.officeId);

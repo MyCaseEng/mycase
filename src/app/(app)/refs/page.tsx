@@ -32,7 +32,7 @@ export default async function RefsPage() {
     cancelled: r.status === "ملغى",
   }));
   // each side shows its own numbers: those of its files, and those without a file whose document type is its own
-  // (the sequence itself is the office's, one counter for both sides)
+  // (from update 0033 each side has its own pattern and its own counter)
   const arb = ctx.mode === "arbitration";
   const mine = (id: string | null, category: string) => {
     if (id) return kindOf(cases.find((c) => c.id === id) ?? {}) === ctx.mode;
@@ -40,7 +40,9 @@ export default async function RefsPage() {
     const other = (arb ? REG_CATS : ARB_CATS).some(([k]) => k === category);
     return own || !other;
   };
-  const sideRows = rows.filter((r) => mine(r.caseId, r.category));
+  // after update 0033 every number carries its side; before it, guess from the file or the document type
+  const sideOf = new Map(refs.map((r) => [r.id, r.side]));
+  const sideRows = rows.filter((r) => (sideOf.get(r.id) ? sideOf.get(r.id) === ctx.mode : mine(r.caseId, r.category)));
   const caseOptions = cases.filter((c) => kindOf(c) === ctx.mode).map((c) => ({ id: c.id, label: caseLabel.get(c.id) ?? "" }));
   return (
     <div className="space-y-5">

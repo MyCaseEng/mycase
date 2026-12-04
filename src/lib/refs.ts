@@ -17,7 +17,13 @@ export const REG_CATS: [string, string][] = [
   ["كتاب", "كت"],
   ["أخرى", "أخ"],
 ];
-export const regCode = (cat: string) => REG_CATS.find((c) => c[0] === cat)?.[1] ?? "";
+// the arbitration documents' codes (same as ARB_CATS in arb.ts and ref_code() in the database)
+const ARB_CODES: Record<string, string> = {
+  "إقرار قبول المهمة والإفصاح": "قم", "إخطار الأطراف": "خط", "دعوة لاجتماع تمهيدي": "دت", "محضر اجتماع تمهيدي": "مت", "أمر إجرائي": "أج",
+  "وثيقة المهمة": "وم", "إخطار بموعد جلسة": "إج", "محضر جلسة تحكيم": "مج", "طلب مقدم الأتعاب": "مق", "قرار تعيين خبير": "تخ",
+  "قرار إقفال باب المرافعة": "إق", "حكم تحكيم": "حك", "إخطار بالحكم": "خح", "قرار تصحيح أو تفسير": "تص",
+};
+export const regCode = (cat: string) => REG_CATS.find((c) => c[0] === cat)?.[1] ?? ARB_CODES[cat] ?? "";
 export const DEFAULT_PREFIX = "م ع";
 // numbers issued before the new system (no stored text) keep their old look
 export const fmtRef = (prefix: string, r: { seq: number; category: string; year: number }) =>
@@ -27,6 +33,7 @@ export const refText = (r: { ref_text?: string | null; seq: number; category: st
 
 // The office's own pattern. Tokens the expert can place in any order, with any separators.
 export const DEFAULT_PATTERN = "{قيد}/{نوع}/{تسلسل}/{سنة}";
+export const DEFAULT_ARB_PATTERN = "{نوع}/{تسلسل}/{سنة}";
 export const REF_TOKENS: [token: string, label: string][] = [
   ["{قيد}", "رقم قيد الخبير"],
   ["{نوع}", "رمز المستند (اج، مع…)"],
@@ -55,6 +62,7 @@ export type Ref = {
   issued_by: string | null;
   issued_at: string;
   ref_text?: string | null;
+  side?: "expertise" | "arbitration";
 };
 
 // Default expert questions (contracting cases), from the office's letter template.

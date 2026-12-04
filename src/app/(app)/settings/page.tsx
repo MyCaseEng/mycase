@@ -6,6 +6,7 @@ import { ARB_FORM_KINDS } from "@/lib/arb-forms";
 import { SRCS } from "@/lib/format";
 import TemplateRow from "./template-row";
 import RefPatternField from "./ref-pattern";
+import { DEFAULT_PATTERN, DEFAULT_ARB_PATTERN } from "@/lib/refs";
 import SaveForm from "@/components/save-form";
 import { countryName, flagUrl, validCountry } from "@/lib/countries";
 import { SpecialtyIcon, specialtyOf } from "@/lib/specialties";
@@ -60,13 +61,20 @@ async function saveRefs(_: unknown, form: FormData): Promise<{ ok: boolean; text
   "use server";
   const ctx = await getCtx();
   const supabase = await createClient();
-  const pattern = String(form.get("refPattern") || "").trim();
-  if (!pattern.includes("{تسلسل}")) return { ok: false, text: "صيغة الرقم المرجعي يجب أن تحتوي على التسلسل {تسلسل}." };
-  const [{ error }] = await Promise.all([
-    supabase.from("offices").update({ ref_pattern: pattern }).eq("id", ctx.officeId),
-    supabase.from("activity").insert({ office_id: ctx.officeId, action: "تعديل صيغة الرقم المرجعي", detail: { side: ctx.mode } }),
-  ]);
-  if (error) return { ok: false, text: "تعذّر الحفظ: " + error.message };
+  // one pattern per side, each saved only when its section is shown
+  const exp = form.has("refPattern") ? String(form.get("refPattern") || "").trim() : null;
+  const arb = form.has("arbRefPattern") ? String(form.get("arbRefPattern") || "").trim() : null;
+  if ((exp !== null && !exp.includes("{تسلسل}")) || (arb !== null && !arb.includes("{تسلسل}")))
+    return { ok: false, text: "كل صيغة رقم مرجعي يجب أن تحتوي على التسلسل {تسلسل}." };
+  if (exp !== null) {
+    const { error } = await supabase.from("offices").update({ ref_pattern: exp }).eq("id", ctx.officeId);
+    if (error) return { ok: false, text: "تعذّر الحفظ: " + error.message };
+  }
+  if (arb !== null) {
+    const { error } = await supabase.from("offices").update({ arb_ref_pattern: arb }).eq("id", ctx.officeId);
+    if (error) return { ok: false, text: /arb_ref_pattern/.test(error.message) ? "يلزم تشغيل تحديث قاعدة البيانات 0033 أولاً لحفظ أرقام التحكيم." : "تعذّر الحفظ: " + error.message };
+  }
+  await supabase.from("activity").insert({ office_id: ctx.officeId, action: "تعديل صيغة الرقم المرجعي", detail: { side: ctx.mode } });
   revalidatePath("/settings");
   return { ok: true, text: "تم الحفظ" };
 }
@@ -210,8 +218,30 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
       )}
       {tab === "refs" && (
       <SaveForm action={saveRefs} canSave={isAdmin} className="space-y-4 rounded-xl border border-line bg-white p-5">
-        <h2 className="font-semibold">الأرقام المرجعية</h2>
-        <RefPatternField initial={office?.ref_pattern ?? ""} reg={office?.expert_reg ?? ""} disabled={!isAdmin} />
+        {ctx.activities.includes("expertise") && (
+          <div className="space-y-3">
+            <h2 className="font-semibold">الأرقام المرجعية (الخبرة)</h2>
+            <RefPatternField initial={office?.ref_pattern ?? ""} fallback={DEFAULT_PATTERN} reg={office?.expert_reg ?? ""} disabled={!isAdmin} />
+            <p className="text-xs text-muted">لمستندات دعاوى الخبرة. تسلسلها خاص بها، ويبدأ من 001 مع كل سنة جديدة.</p>
+          </div>
+        )}
+        {ctx.activities.includes("arbitration") && (
+          <div className={`space-y-3 ${ctx.activities.includes("expertise") ? "border-t border-line pt-5" : ""}`}>
+            <h2 className="font-semibold">الأرقام المرجعية (التحكيم)</h2>
+            <RefPatternField
+              name="arbRefPattern"
+              initial={(office as { arb_ref_pattern?: string } | null)?.arb_ref_pattern ?? ""}
+              fallback={DEFAULT_ARB_PATTERN}
+              reg={(office as { arb_reg?: string } | null)?.arb_reg ?? ""}
+              regLabel="رقم قيد المحكّم"
+              sample="أمر إجرائي"
+              sampleNo="002 - 2026"
+              disabled={!isAdmin}
+            />
+            <p className="text-xs text-muted">لمستندات ملفات التحكيم. تسلسلها مستقل عن الخبرة، ويبدأ من 001 مع كل سنة جديدة.</p>
+          </div>
+        )}
+        <p className="text-xs text-muted">الأرقام الصادرة سابقاً تبقى كما صدرت.</p>
       </SaveForm>
       )}
       {tab === "templates" && (

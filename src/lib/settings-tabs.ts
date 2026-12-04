@@ -2,10 +2,10 @@
 // The expert's templates show only for an office that practises expertise, the arbitrator's only for one that practises arbitration.
 export const SETTINGS_TABS = [
   ["office", "بيانات المكتب"],
-  ["team", "فريق العمل"],
   ["mail", "البريد الإلكتروني"],
-  ["templates", "نماذج الخبير (قوالب Word)"],
+  ["team", "فريق العمل"],
   ["refs", "الأرقام المرجعية"],
+  ["templates", "نماذج الخبير (قوالب Word)"],
   ["arb_templates", "نماذج المحكّم (قوالب Word)"],
 ] as const;
 export type SettingsTab = (typeof SETTINGS_TABS)[number][0];
