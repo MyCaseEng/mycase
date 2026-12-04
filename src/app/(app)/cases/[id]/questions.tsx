@@ -246,7 +246,6 @@ function Compose({ c, settings, office, onClose }: { c: Case; settings: CaseSett
         <input dir="ltr" value={cc} onChange={(e) => setCc(e.target.value)} placeholder="نسخة (CC)" className={inputCls} />
       </div>
 
-      <MailFiles caseId={c.id} letterId={tempId} letterName={`${LETTER_WORD[kind] ?? label}${p ? " - " + p.name.split(" ").slice(0, 3).join(" ") : ""}`} files={files} setFiles={setFiles} judgmentOn={kind === "questions" || kind === "start" || kind === "docs_request"} />
 
       <label className="mt-3 block text-sm">
         <span className="text-muted">الموضوع</span>
@@ -256,6 +255,7 @@ function Compose({ c, settings, office, onClose }: { c: Case; settings: CaseSett
         <span className="text-muted">النص {edited.body == null ? "(يتغيّر تلقائياً حسب النوع والطرف والمرفقات)" : ""}</span>
         <textarea rows={12} value={body} onChange={(e) => setEdited({ ...edited, body: e.target.value })} className={inputCls + " leading-7"} />
       </label>
+      <MailFiles caseId={c.id} letterId={tempId} letterName={`${LETTER_WORD[kind] ?? label}${p ? " - " + p.name.split(" ").slice(0, 3).join(" ") : ""}`} files={files} setFiles={setFiles} judgmentOn={kind === "questions" || kind === "start" || kind === "docs_request"} />
       {err && <p className="mt-2 text-sm text-red-700">{err}</p>}
       <div className="mt-4 flex flex-wrap gap-2">
         <SendNow

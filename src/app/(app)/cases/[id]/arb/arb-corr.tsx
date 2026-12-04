@@ -295,7 +295,6 @@ function Compose({ c, a, items, office, onClose }: { c: Case; a: ArbCase; items:
         <input dir="ltr" value={cc} onChange={(e) => setCc(e.target.value)} placeholder="نسخة (CC)" className={inputCls} />
       </div>
 
-      <MailFiles caseId={c.id} letterId={tempId} letterName={`${label} - ${toLabel(to)}`} files={files} setFiles={setFiles} noJudgment />
 
       <label className="mt-3 block text-sm">
         <span className="text-muted">الموضوع</span>
@@ -305,6 +304,7 @@ function Compose({ c, a, items, office, onClose }: { c: Case; a: ArbCase; items:
         <span className="text-muted">النص {edited.body == null ? "(يتغيّر تلقائياً حسب النوع والمرسل إليه والمرفقات)" : ""}</span>
         <textarea rows={12} value={body} onChange={(e) => setEdited({ ...edited, body: e.target.value })} className={inputCls + " leading-7"} />
       </label>
+      <MailFiles caseId={c.id} letterId={tempId} letterName={`${label} - ${toLabel(to)}`} files={files} setFiles={setFiles} noJudgment />
       {err && <p className="mt-2 text-sm text-red-700">{err}</p>}
       <div className="mt-4 flex flex-wrap gap-2">
         <SendNow
