@@ -66,7 +66,7 @@ export default function ArbView(p: P) {
       <PostPanel {...p} doc={doc} />
       <TasksPanel c={c} a={a} items={items} refCats={refCats} canWrite={canWrite} />
       <ArchivePanel c={c} refs={refs} members={p.members} prefix={p.prefix} canWrite={canWrite} cats={ARB_CATS} title="أرشيف ملف التحكيم" />
-      <TeamPanel c={c} members={p.members} canWrite={p.canAssign} />
+      <TeamPanel c={c} members={p.members} canWrite={p.canAssign} arb={{ secretary: a.secretary_name, save: (name) => saveArb(c.id, { secretary_name: name, secretary_consent_at: null }, "تعيين أمين سر الهيئة") }} />
       <NotesPanel c={c} notes={p.notes} members={p.members} canWrite={canWrite} />
       {p.isExpert && (
         <section className={panel}>
@@ -331,6 +331,7 @@ export function ArbFields({ a, type, setType, creating }: { a?: Partial<ArbCase>
           </label>
           <Field label="أمين سر الهيئة (إن عُيّن)">
             <input name="secretary_name" defaultValue={a?.secretary_name ?? ""} className={inputCls} />
+            <span className="mt-1 block text-xs text-muted">إن كان من موظفي المكتب فاختره من «فريق الإدارة والتواصل»؛ واكتبه هنا إن كان من خارج المكتب.</span>
           </Field>
           <Field label="تاريخ موافقة الأطراف على أمين السر">
             <input type="date" name="secretary_consent_at" defaultValue={a?.secretary_consent_at ?? ""} className={inputCls} />

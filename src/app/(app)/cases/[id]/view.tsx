@@ -485,7 +485,9 @@ function EventModal({ c, e, onClose }: { c: Case; e: Ev | null; onClose: () => v
 }
 
 /* ---------------- الفريق ---------------- */
-export function TeamPanel({ c, members, canWrite }: { c: Case; members: Member[]; canWrite: boolean }) {
+// In an arbitration file one of the staff may also be named the tribunal's secretary (arb.secretary is the saved name;
+// someone from outside the office is typed in the file's data instead).
+export function TeamPanel({ c, members, canWrite, arb }: { c: Case; members: Member[]; canWrite: boolean; arb?: { secretary: string | null; save: (name: string | null) => Promise<Res> } }) {
   const [edit, setEdit] = useState(false);
   const staff = members.filter((m) => m.is_active && m.role !== "admin");
   const nm = (id: string) => members.find((m) => m.user_id === id)?.display_name ?? "—";
@@ -493,19 +495,42 @@ export function TeamPanel({ c, members, canWrite }: { c: Case; members: Member[]
   const [sel, setSel] = useState(cur);
   const [res, setRes] = useState<Res>(null);
   const [pending, start] = useTransition();
-  const toggle = (id: string) => setSel((v) => (v.includes(id) ? v.filter((x) => x !== id) : [...v, id]));
+  const staffNames = staff.map((m) => m.display_name);
+  const outside = arb?.secretary && !staffNames.includes(arb.secretary) ? arb.secretary : null;
+  const curSec = arb?.secretary && !outside ? staff.find((m) => m.display_name === arb.secretary)?.user_id ?? "" : "";
+  const [sec, setSec] = useState(curSec);
+  const toggle = (id: string) => {
+    setSel((v) => (v.includes(id) ? v.filter((x) => x !== id) : [...v, id]));
+    if (id === sec && sel.includes(id)) setSec(""); // a secretary taken off the team is no longer the secretary
+  };
+  const pickSec = (id: string) => {
+    setSec(id);
+    if (id && !sel.includes(id)) setSel((v) => [...v, id]);
+  };
+  const save = async () => {
+    const r = await setTeam(c.id, sel);
+    if (r?.ok && arb && sec !== curSec) {
+      const name = sec ? nm(sec) : outside;
+      const r2 = await arb.save(name);
+      if (!r2?.ok) return r2;
+    }
+    return r;
+  };
   return (
     <section className={panel}>
       <div className="mb-3 flex items-center gap-3">
         <h2 className="flex-1 font-semibold">فريق الإدارة والتواصل</h2>
         {canWrite && !edit && (
-          <button onClick={() => { setSel(cur); setEdit(true); }} className={btn}>
+          <button onClick={() => { setSel(cur); setSec(curSec); setEdit(true); }} className={btn}>
             ✎ تعديل
           </button>
         )}
       </div>
       {!edit ? (
-        <p className="text-sm">{cur.length ? <b>{cur.map(nm).join(" - ")}</b> : <span className="text-muted">لم يُختر أحد بعد.</span>}</p>
+        <div className="space-y-1 text-sm">
+          <p>{cur.length ? <b>{cur.map((id) => nm(id) + (arb && id === curSec ? " (أمين السر)" : "")).join(" - ")}</b> : <span className="text-muted">لم يُختر أحد بعد.</span>}</p>
+          {outside && <p className="text-muted">أمين سر الهيئة من خارج المكتب: {outside}</p>}
+        </div>
       ) : (
         <div className="space-y-3 text-sm">
           {!staff.length && <p className="text-muted">لا يوجد موظفون في المكتب بعد. أضفهم من الإعدادات ← الفريق.</p>}
@@ -517,10 +542,22 @@ export function TeamPanel({ c, members, canWrite }: { c: Case; members: Member[]
               </label>
             ))}
           </div>
+          {arb && staff.length > 0 && (
+            <label className="block max-w-sm">
+              <span className="font-medium">أمين سر هيئة التحكيم</span>
+              <select value={sec} onChange={(e) => pickSec(e.target.value)} className={inputCls + " mt-1"}>
+                <option value="">{outside ? `من خارج المكتب: ${outside}` : "لا أحد من الموظفين"}</option>
+                {staff.map((m) => (
+                  <option key={m.user_id} value={m.user_id}>{m.display_name}</option>
+                ))}
+              </select>
+              <span className="mt-1 block text-xs text-muted">يُضاف إلى الفريق تلقائياً. تعيينه يحتاج موافقة الأطراف، وتُسجَّل في بيانات التحكيم.</span>
+            </label>
+          )}
           <div className="flex items-center gap-2">
             <button
               disabled={pending}
-              onClick={() => start(async () => { const r = await setTeam(c.id, sel); setRes(r); if (r?.ok) setEdit(false); })}
+              onClick={() => start(async () => { const r = await save(); setRes(r); if (r?.ok) setEdit(false); })}
               className="rounded-lg bg-ink hover:bg-ink-hover px-4 py-1.5 font-semibold text-white"
             >
               حفظ
