@@ -4,6 +4,7 @@ import type { Case } from "@/lib/cases";
 import { MY_ROLE, arbAlerts, awardDeadline, currentStage, stages, type ArbCase, type ArbItem } from "@/lib/arb";
 import { dayDiff, days, fmtD } from "@/lib/format";
 import { insertSampleArb } from "./arb-actions";
+import ArbRow from "./arb-row";
 
 export default function ArbList({ cases, arbOf, itemsOf, canWrite, ready, canSample }: { cases: Case[]; arbOf: (id: string) => ArbCase | null; itemsOf: (id: string) => ArbItem[]; canWrite: boolean; ready: boolean; canSample?: boolean }) {
   return (
@@ -57,7 +58,7 @@ export default function ArbList({ cases, arbOf, itemsOf, canWrite, ready, canSam
                 const red = al.filter((x) => x.level === "red").length;
                 const left = dl?.date ? dayDiff(dl.date) : null;
                 return (
-                  <tr key={c.id} className="border-t border-line hover:bg-background/60">
+                  <ArbRow key={c.id} id={c.id}>
                     <td className="px-3 py-3 font-semibold">
                       <Link href={`/cases/${c.id}`} className="hover:text-brand">
                         {c.case_no ?? "—"}
@@ -76,7 +77,7 @@ export default function ArbList({ cases, arbOf, itemsOf, canWrite, ready, canSam
                     <td className="px-3 py-3">
                       {al.length ? <span className={`rounded-full px-2 py-0.5 text-xs ${red ? "bg-red-50 text-red-800" : "bg-amber-50 text-amber-800"}`}>{al.length}</span> : <span className="text-xs text-emerald-700">✓</span>}
                     </td>
-                  </tr>
+                  </ArbRow>
                 );
               })}
             </tbody>
