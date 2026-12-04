@@ -464,11 +464,11 @@ function TribunalPanel({ c, a, items, canWrite, doc }: P & { doc: (k: string) =>
   };
   const chCfg: RegisterCfg = {
     kind: "challenge",
-    title: "طلبات رد المحكّمين",
+    title: "متابعة طلبات رد المحكّمين",
     anchor: "challenges",
     law: "المادتان 12 و13",
     intro: "يقدّمه أحد الطرفين ضد محكّم، كتابةً مسبَّباً إلى الهيئة، خلال 15 يوماً من علمه بتشكيلها أو بأسباب الرد. هنا تسجّل الطلب الوارد إلى الهيئة ومآله. وتوقف الهيئة الإجراءات حتى يُفصل فيه (المادة 13).",
-    addLabel: "تسجيل طلب رد وارد",
+    addLabel: "متابعة طلب رد المحكّم",
     empty: "لا توجد طلبات رد.",
     fields: [
       { k: "title", label: "المحكّم المطلوب رده", req: true },
