@@ -14,7 +14,7 @@ import { SpecialtyIcon, specialtyOf } from "@/lib/specialties";
 import Link from "next/link";
 import TeamTab from "./team-tab";
 import MailTab from "./mail-tab";
-import { SETTINGS_TABS as TABS, groupsFor, tabLabel, settingsHref, type SettingsTab as Tab } from "@/lib/settings-tabs";
+import { tabsFor, tabLabel, settingsHref, type SettingsTab as Tab } from "@/lib/settings-tabs";
 
 async function saveOffice(_: unknown, form: FormData): Promise<{ ok: boolean; text: string }> {
   "use server";
@@ -88,8 +88,8 @@ async function saveWork(_: unknown, form: FormData): Promise<{ ok: boolean; text
 export default async function SettingsPage({ searchParams }: PageProps<"/settings">) {
   const sp = await searchParams;
   const q = sp.tab;
-  const tab: Tab = TABS.some(([k]) => k === q) ? (q as Tab) : "office";
   const ctx = await getCtx();
+  const tab: Tab = tabsFor(ctx.activities).some((k) => k === q) ? (q as Tab) : "office";
   const supabase = await createClient();
   const { data: office } = await supabase.from("offices").select("*").eq("id", ctx.officeId).single();
   const { data: wordTpls } = await supabase.from("templates").select("kind, assign_src, file_name, updated_at").eq("office_id", ctx.officeId);
@@ -99,30 +99,16 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <h1 className="text-2xl font-bold">الإعدادات</h1>
-      {/* three groups, each in its own box: the office (shared), the expertise, the arbitration */}
-      <nav className={`grid gap-3 ${groupsFor(ctx.activities).length === 3 ? "md:grid-cols-3" : "md:grid-cols-2"}`}>
-        {groupsFor(ctx.activities).map((g) => {
-          const here = g.tabs.includes(tab);
-          return (
-            <div key={g.key} className={`rounded-xl border p-3 ${here ? "border-brand bg-brand-soft" : "border-line bg-white"}`}>
-              <div className="mb-2 flex items-baseline gap-2">
-                <span className={`text-sm font-bold ${here ? "text-brand" : ""}`}>{g.label}</span>
-                <span className="text-xs text-muted">{g.sub}</span>
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {g.tabs.map((k) => (
-                  <Link
-                    key={k}
-                    href={settingsHref(k)}
-                    className={`rounded-lg px-3 py-1.5 text-sm transition ${tab === k ? "bg-brand font-semibold text-white" : "border border-line bg-white text-foreground hover:border-brand"}`}
-                  >
-                    {tabLabel(k)}
-                  </Link>
-                ))}
-              </div>
-            </div>
-          );
-        })}
+      <nav className="flex flex-wrap gap-1 border-b border-line">
+        {tabsFor(ctx.activities).map((k) => (
+          <Link
+            key={k}
+            href={settingsHref(k)}
+            className={`-mb-px border-b-2 px-3 py-2 text-sm ${tab === k ? "border-brand font-semibold text-brand" : "border-transparent text-muted hover:text-foreground"}`}
+          >
+            {tabLabel(k)}
+          </Link>
+        ))}
       </nav>
       {tab === "team" && <TeamTab />}
       {tab === "mail" && <MailTab result={typeof sp.mail === "string" ? sp.mail : undefined} />}
@@ -230,7 +216,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
                     </label>
                   ))}
                 </div>
-                <p className="mt-2 text-xs text-muted">من يمارس الاثنين يتنقل بينهما من مفتاح «الخبرة | التحكيم» أعلى الصفحة. بعد تفعيل نشاط جديد احفظ، فتظهر خاناته هنا وإعداداته في صندوقه.</p>
+                <p className="mt-2 text-xs text-muted">من يمارس الاثنين يتنقل بينهما من مفتاح «الخبرة | التحكيم» أعلى الصفحة. بعد تفعيل نشاط جديد احفظ، فتظهر خاناته هنا وتبويب نماذجه في الإعدادات.</p>
               </fieldset>
               {!isAdmin && <p className="text-sm text-muted">يعدّل هذه البيانات صاحب المكتب.</p>}
             </>

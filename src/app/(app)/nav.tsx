@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
-import { groupsFor, settingsHref, tabLabel } from "@/lib/settings-tabs";
+import { tabsFor, settingsHref, tabLabel } from "@/lib/settings-tabs";
 
 // Icons are the same line icons as the first platform.
 const ICON: Record<string, React.ReactNode> = {
@@ -84,15 +84,10 @@ export default function Nav({ onNavigate, horizontal, owner, mode, activities = 
           <div key={it.href}>
             {link}
             <div className="ms-9 mt-0.5 flex flex-col border-s border-line">
-              {groupsFor(activities).map((g) => (
-                <div key={g.key}>
-                  <div className="px-3 pt-2 text-[11px] font-semibold text-muted/80">{g.label}</div>
-                  {g.tabs.map((k) => (
-                    <Link key={k} href={settingsHref(k)} onClick={onNavigate} className="block px-3 py-1.5 text-sm text-muted hover:text-brand">
-                      {tabLabel(k)}
-                    </Link>
-                  ))}
-                </div>
+              {tabsFor(activities).map((k) => (
+                <Link key={k} href={settingsHref(k)} onClick={onNavigate} className="block px-3 py-1.5 text-sm text-muted hover:text-brand">
+                  {tabLabel(k)}
+                </Link>
               ))}
             </div>
           </div>
@@ -133,15 +128,10 @@ function SettingsMenu({ children, active, activities }: { children: React.ReactN
       </button>
       {open && (
         <div className="absolute start-0 top-full z-40 mt-1 w-60 overflow-hidden rounded-xl border border-line bg-white py-1 shadow-lg">
-          {groupsFor(activities).map((g) => (
-            <div key={g.key} className="border-b border-line/60 py-1 last:border-0">
-              <div className="px-4 pt-1 text-[11px] font-semibold text-muted">{g.label}</div>
-              {g.tabs.map((k) => (
-                <Link key={k} href={settingsHref(k)} onClick={() => setOpen(false)} className="block px-4 py-2 text-sm hover:bg-background hover:text-brand">
-                  {tabLabel(k)}
-                </Link>
-              ))}
-            </div>
+          {tabsFor(activities).map((k) => (
+            <Link key={k} href={settingsHref(k)} onClick={() => setOpen(false)} className="block px-4 py-2 text-sm hover:bg-background hover:text-brand">
+              {tabLabel(k)}
+            </Link>
           ))}
         </div>
       )}
