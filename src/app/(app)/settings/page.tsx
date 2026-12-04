@@ -216,32 +216,27 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
         })()}
       </SaveForm>
       )}
-      {tab === "refs" && (
-      <SaveForm action={saveRefs} canSave={isAdmin} className="space-y-4 rounded-xl border border-line bg-white p-5">
-        {ctx.activities.includes("expertise") && (
-          <div className="space-y-3">
-            <h2 className="font-semibold">الأرقام المرجعية (الخبرة)</h2>
-            <RefPatternField initial={office?.ref_pattern ?? ""} fallback={DEFAULT_PATTERN} reg={office?.expert_reg ?? ""} disabled={!isAdmin} />
-            <p className="text-xs text-muted">لمستندات دعاوى الخبرة. تسلسلها خاص بها، ويبدأ من 001 مع كل سنة جديدة.</p>
-          </div>
-        )}
-        {ctx.activities.includes("arbitration") && (
-          <div className={`space-y-3 ${ctx.activities.includes("expertise") ? "border-t border-line pt-5" : ""}`}>
-            <h2 className="font-semibold">الأرقام المرجعية (التحكيم)</h2>
-            <RefPatternField
-              name="arbRefPattern"
-              initial={(office as { arb_ref_pattern?: string } | null)?.arb_ref_pattern ?? ""}
-              fallback={DEFAULT_ARB_PATTERN}
-              reg={(office as { arb_reg?: string } | null)?.arb_reg ?? ""}
-              regLabel="رقم قيد المحكّم"
-              sample="أمر إجرائي"
-              sampleNo="002 - 2026"
-              disabled={!isAdmin}
-            />
-            <p className="text-xs text-muted">لمستندات ملفات التحكيم. تسلسلها مستقل عن الخبرة، ويبدأ من 001 مع كل سنة جديدة.</p>
-          </div>
-        )}
-        <p className="text-xs text-muted">الأرقام الصادرة سابقاً تبقى كما صدرت.</p>
+      {tab === "refs" && ctx.activities.includes("expertise") && (
+      <SaveForm action={saveRefs} canSave={isAdmin} className="space-y-3 rounded-xl border border-line bg-white p-5">
+        <h2 className="font-semibold">الأرقام المرجعية (الخبرة)</h2>
+        <RefPatternField initial={office?.ref_pattern ?? ""} fallback={DEFAULT_PATTERN} reg={office?.expert_reg ?? ""} disabled={!isAdmin} />
+        <p className="text-xs text-muted">لمستندات دعاوى الخبرة. تسلسلها خاص بها، ويبدأ من 001 مع كل سنة جديدة. الأرقام الصادرة سابقاً تبقى كما صدرت.</p>
+      </SaveForm>
+      )}
+      {tab === "refs" && ctx.activities.includes("arbitration") && (
+      <SaveForm action={saveRefs} canSave={isAdmin} className="space-y-3 rounded-xl border border-line bg-white p-5">
+        <h2 className="font-semibold">الأرقام المرجعية (التحكيم)</h2>
+        <RefPatternField
+          name="arbRefPattern"
+          initial={(office as { arb_ref_pattern?: string } | null)?.arb_ref_pattern ?? ""}
+          fallback={DEFAULT_ARB_PATTERN}
+          reg={(office as { arb_reg?: string } | null)?.arb_reg ?? ""}
+          regLabel="رقم قيد المحكّم"
+          sample="أمر إجرائي"
+          sampleNo="002 - 2026"
+          disabled={!isAdmin}
+        />
+        <p className="text-xs text-muted">لمستندات ملفات التحكيم. تسلسلها مستقل عن الخبرة، ويبدأ من 001 مع كل سنة جديدة. الأرقام الصادرة سابقاً تبقى كما صدرت.</p>
       </SaveForm>
       )}
       {tab === "templates" && (
