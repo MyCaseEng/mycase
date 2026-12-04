@@ -7,6 +7,7 @@ import { signLine } from "@/lib/specialties";
 export const AR_DAYS = ["الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
 export const dayName = (d: string) => AR_DAYS[new Date(d + "T00:00:00Z").getUTCDay()];
 export const OFFICE_PLACE = "مقر مكتب الخبير";
+export const ARB_OFFICE_PLACE = "مقر المكتب"; // the tribunal meets at the arbitrator's office
 const Q_DAYS: Record<number, string> = { 1: "يوم واحد", 2: "يومين", 3: "ثلاثة أيام", 4: "أربعة أيام", 5: "خمسة أيام", 6: "ستة أيام", 7: "سبعة أيام", 8: "ثمانية أيام", 9: "تسعة أيام", 10: "عشرة أيام", 14: "أربعة عشر يوماً", 15: "خمسة عشر يوماً" };
 export const qDaysTxt = (n: number) => Q_DAYS[n] || `${n} يومًا`;
 
@@ -287,6 +288,23 @@ export const EV_TPL: Record<"اجتماع" | "معاينة", { subject: string; 
     body: "{المخاطب}\nتحية طيبة وبعد،\n\nالموضوع: موعد المعاينة في الدعوى رقم {رقم_الدعوى} {نوع_الدعوى}\n\nبناءً على الحكم الصادر بندبنا خبيراً في الدعوى {رقم_الدعوى} {نوع_الدعوى} المقامة بين :\n\n{أطراف_الدعوى}\n\nنود أن نعلمكم أنه تم تحديد موعد المعاينة يوم {اليوم} الموافق لـ {التاريخ} على الساعة {الساعة}، وستكون المعاينة في {المكان}، ونطلب منكم حضوركم أو من تفوضونه للحضور نيابة عنكم مع تزويدنا بكتاب التفويض، وتسهيل دخولنا إلى الموقع.\n{رابط_الموقع}\n{ملاحظة}\n\nوتفضلوا بقبول فائق الاحترام والتقدير،\n{اسم_الخبير}",
   },
 };
+// Arbitration: the tribunal invites or notifies the parties (Art. 24: sufficient notice of every hearing and meeting).
+const ARB_TAIL = "\n{رابط_الموقع}\n{ملاحظة}\n\nوتفضلوا بقبول فائق الاحترام والتقدير،\n{اسم_الخبير}";
+const ARB_HEAD = (what: string) => `{المخاطب}\nتحية طيبة وبعد،\n\nالموضوع: ${what} في التحكيم رقم {رقم_الدعوى}\n\nبالإشارة إلى التحكيم القائم بين:\n\n{أطراف_الدعوى}\n\n`;
+export const ARB_EV_TPL: Record<string, { subject: string; body: string }> = {
+  "اجتماع تمهيدي": {
+    subject: "دعوة إلى الاجتماع التمهيدي في التحكيم رقم {رقم_الدعوى}",
+    body: ARB_HEAD("دعوة إلى الاجتماع التمهيدي") + "تدعوكم هيئة التحكيم إلى الاجتماع التمهيدي يوم {اليوم} الموافق {التاريخ} على الساعة {الساعة}، وسيكون الاجتماع في {المكان}، للتشاور في الجدول الزمني للإجراءات وقواعد سير التحكيم. ونرجو حضوركم أو حضور من يمثلكم بموجب تفويض أو وكالة." + ARB_TAIL,
+  },
+  "جلسة استماع": {
+    subject: "إخطار بموعد جلسة استماع في التحكيم رقم {رقم_الدعوى}",
+    body: ARB_HEAD("إخطار بموعد جلسة استماع") + "تُخطركم هيئة التحكيم بأنها حددت جلسة استماع يوم {اليوم} الموافق {التاريخ} على الساعة {الساعة}، وتُعقد في {المكان}. ونرجو حضوركم أو حضور من يمثلكم بموجب تفويض أو وكالة." + ARB_TAIL,
+  },
+  معاينة: {
+    subject: "إخطار بموعد معاينة في التحكيم رقم {رقم_الدعوى}",
+    body: ARB_HEAD("إخطار بموعد معاينة") + "تُخطركم هيئة التحكيم بأنها قررت إجراء معاينة يوم {اليوم} الموافق {التاريخ} على الساعة {الساعة}، في {المكان}. ونرجو حضوركم أو حضور من يمثلكم، وتسهيل الدخول إلى الموقع." + ARB_TAIL,
+  },
+};
 export const fillTpl = (t: string, v: Record<string, string>) =>
   t.replace(/\{([^{}]+)\}/g, (m, k) => (v[k] != null ? v[k] : m)).replace(/\n{3,}/g, "\n\n").trim();
 const isUrl = (s: string) => /^https?:\/\//i.test(s.trim());
@@ -295,7 +313,7 @@ export function evMailVars(c: Case, e: Ev, office: OfficeInfo, addressees: Party
   const link = (e.map_url ?? "").trim() || (isUrl(raw) ? raw : "");
   const place = isUrl(raw) ? "" : raw;
   const online = /zoom|teams|meet\.google|أونلاين|عن بعد|عن بُعد/i.test(place + " " + link);
-  const where = place === OFFICE_PLACE
+  const where = place === OFFICE_PLACE || place === ARB_OFFICE_PLACE
     ? office.address ? `مقر مكتبنا الكائن في ${office.address}` : "مقر مكتبنا"
     : place
       ? place

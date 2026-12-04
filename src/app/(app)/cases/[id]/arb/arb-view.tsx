@@ -4,7 +4,8 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import type { Case, Ev, Member, Note, Party } from "@/lib/cases";
 import type { Ref } from "@/lib/refs";
-import type { OfficeInfo } from "@/lib/docs";
+import { ARB_OFFICE_PLACE, sideLabel, type OfficeInfo } from "@/lib/docs";
+import { arbSignRole } from "@/lib/arb-forms";
 import {
   APPOINTED_BY, ARB_CATS, ARB_EVENT_TYPES, AWARD_KIND, MEMBER_ROLE, MY_ROLE, NOTICE_METHOD, POST_KIND, SIDE,
   addDays, annulmentEnd, arbAlerts, awardChecks, awardDeadline, checkOk, coversAll, currentStage, findConflicts, hearingsOf, itemsOf, noticeFor,
@@ -16,6 +17,7 @@ import Confirm2 from "@/components/confirm2";
 import ArchivePanel from "../archive";
 import { SideCard, PartyModal, TeamPanel, NotesPanel } from "../view";
 import { SourceFileLink } from "../update-pdf";
+import EventMail from "../event-mail";
 import { saveEvent, deleteEvent, trashCase, type Res as CaseRes } from "../../actions";
 import { saveArb, saveArbForm, saveItem, conflictCheck, type Res } from "../../arb-actions";
 import Register, { QuickButton, btn, chip, panel, type RegisterCfg } from "./register";
@@ -55,7 +57,7 @@ export default function ArbView(p: P) {
       <AcceptPanel {...p} doc={doc} />
       <TribunalPanel {...p} doc={doc} />
       <PartiesPanel c={c} canWrite={canWrite} />
-      <EventsPanel c={c} items={items} refCats={refCats} canWrite={canWrite} doc={doc} notifyAll={notifyAll} />
+      <EventsPanel c={c} a={a} office={p.office} items={items} refCats={refCats} canWrite={canWrite} doc={doc} notifyAll={notifyAll} />
       <Register cfg={stepsCfg(a)} items={items} caseId={c.id} canWrite={canWrite} />
       <Register cfg={subsCfg(c.id)} items={items} caseId={c.id} canWrite={canWrite} />
       <Register cfg={ordersCfg(items, doc, notifyAll)} items={items} caseId={c.id} canWrite={canWrite} />
@@ -558,8 +560,10 @@ function PartiesPanel({ c, canWrite }: { c: Case; canWrite: boolean }) {
 }
 
 /* ---------------- meetings, hearings, inspections ---------------- */
-function EventsPanel({ c, items, refCats, canWrite, doc, notifyAll }: { c: Case; items: ArbItem[]; refCats: string[]; canWrite: boolean; doc: (k: string, p?: DocRequest["preset"]) => void; notifyAll: (about: string, title: string) => Promise<unknown> }) {
+function EventsPanel({ c, a, office, items, refCats, canWrite, doc, notifyAll }: { c: Case; a: ArbCase; office: OfficeInfo; items: ArbItem[]; refCats: string[]; canWrite: boolean; doc: (k: string, p?: DocRequest["preset"]) => void; notifyAll: (about: string, title: string) => Promise<unknown> }) {
   const [edit, setEdit] = useState<Ev | "new" | null>(null);
+  const [mail, setMail] = useState<Ev | null>(null);
+  const sign = `${arbSignRole(a)} / ${office.expertName || "المحكّم"}`;
   const evs = hearingsOf(c).sort((x, y) => (x.date + (x.time ?? "")).localeCompare(y.date + (y.time ?? "")));
   const t = todayStr();
   return (
@@ -588,9 +592,19 @@ function EventsPanel({ c, items, refCats, canWrite, doc, notifyAll }: { c: Case;
                 {fmtD(e.date)}
                 {e.time ? " · " + e.time.slice(0, 5) : ""}
               </span>
-              <span className="min-w-32 flex-1 truncate text-muted">{e.place}</span>
+              <span className="min-w-32 flex-1 text-muted">
+                {e.place}
+                {e.map_url && (
+                  <a href={e.map_url} target="_blank" rel="noopener noreferrer" className="ms-2 whitespace-nowrap text-xs text-brand hover:underline">
+                    📍 {/zoom|teams|meet\.google/i.test(e.map_url) ? "رابط الاجتماع" : "الموقع على الخريطة"}
+                  </a>
+                )}
+              </span>
               {e.type !== "مداولة" && (
                 <>
+                  <button onClick={() => setMail(e)} title="إيميل الموعد للأطراف: مراجعة ثم إرسال" className="rounded-md border border-line px-2 py-0.5 text-xs hover:border-brand">
+                    ✉ إيميل
+                  </button>
                   {canWrite ? <QuickButton label="سجّل: أُخطر الطرفان" done={notified} onClick={() => notifyAll(`ev:${e.id}`, `${e.type} ${fmtD(e.date)}`)} /> : <span className={chip(notified)}>{notified ? "أُخطر الطرفان" : "الإخطار غير مسجّل"}</span>}
                   <button onClick={() => doc(isPrelim ? "arb_invite" : "arb_hearing", { ev: e.id })} className="text-xs text-brand hover:underline">
                     {isPrelim ? "خطاب الدعوة" : "خطاب الإخطار"}
@@ -610,6 +624,7 @@ function EventsPanel({ c, items, refCats, canWrite, doc, notifyAll }: { c: Case;
         })}
       </ul>
       {edit && <EventModal c={c} e={edit === "new" ? null : edit} onClose={() => setEdit(null)} />}
+      {mail && <EventMail c={c} e={mail} office={office} arb={{ sign }} onClose={() => setMail(null)} />}
     </section>
   );
 }
@@ -644,13 +659,25 @@ function EventModal({ c, e, onClose }: { c: Case; e: Ev | null; onClose: () => v
         <Field label="الساعة">
           <input type="time" name="time" defaultValue={e?.time?.slice(0, 5) ?? ""} className={inputCls} />
         </Field>
-        <Field label="المكان أو رابط الاجتماع عن بُعد">
-          <input name="place" defaultValue={e?.place ?? ""} className={inputCls} />
+        <Field label="المدعوون">
+          <select name="invited" defaultValue={e?.invited ?? "all"} className={inputCls}>
+            <option value="all">الطرفان</option>
+            <option value="1">{sideLabel(c, 1)} فقط</option>
+            <option value="2">{sideLabel(c, 2)} فقط</option>
+          </select>
+        </Field>
+        <Field label="المكان (اكتبه، أو اختر «مقر المكتب»)" wide>
+          <input name="place" list="arb-places" defaultValue={e?.place ?? ""} placeholder="مثل: موقع المشروع - لوسيل" className={inputCls} />
+          <datalist id="arb-places">
+            <option value={ARB_OFFICE_PLACE} />
+          </datalist>
+        </Field>
+        <Field label="رابط الموقع الجغرافي (اختياري): الصق رابط خرائط Google، أو رابط Zoom أو Teams للجلسة عن بُعد" wide>
+          <input name="map_url" dir="ltr" defaultValue={e?.map_url ?? ""} placeholder="https://maps.app.goo.gl/…" className={inputCls} />
         </Field>
         <Field label="الغرض / ملاحظة" wide>
           <input name="note" defaultValue={e?.note ?? ""} placeholder="مثال: سماع الشهود ومرافعة الطرفين" className={inputCls} />
         </Field>
-        <input type="hidden" name="invited" value="all" />
         <div className="flex items-center gap-3 sm:col-span-2">
           <button disabled={pending} className="rounded-lg bg-ink px-6 py-2 font-semibold text-white hover:bg-ink-hover disabled:opacity-60">
             حفظ

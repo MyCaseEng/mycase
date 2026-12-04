@@ -3,7 +3,7 @@
 // the text is filled from the office template, then download an Outlook draft or copy the text.
 import { useMemo, useState } from "react";
 import type { Case, Ev, Party } from "@/lib/cases";
-import { EV_TPL, evMailVars, fillTpl, invitedOf, type OfficeInfo } from "@/lib/docs";
+import { ARB_EV_TPL, EV_TPL, evMailVars, fillTpl, invitedOf, type OfficeInfo } from "@/lib/docs";
 import { buildEml, safeName, saveBlob } from "@/lib/docx";
 import { normRole } from "@/lib/format";
 import { Modal, inputCls } from "@/components/ui";
@@ -11,7 +11,8 @@ import SendNow, { useAutoCc, useOfficeMail } from "../../send-now";
 
 type Rc = { key: string; email: string; label: string; party: Party; lawyer: boolean };
 
-export default function EventMail({ c, e, office, onClose }: { c: Case; e: Ev; office: OfficeInfo; onClose: () => void }) {
+// arb: an arbitration file — the tribunal's wording, signed with the arbitrator's name and role in the tribunal
+export default function EventMail({ c, e, office, onClose, arb }: { c: Case; e: Ev; office: OfficeInfo; onClose: () => void; arb?: { sign: string } }) {
   const invited = invitedOf(c, e);
   const rc: Rc[] = useMemo(
     () =>
@@ -34,8 +35,8 @@ export default function EventMail({ c, e, office, onClose }: { c: Case; e: Ev; o
   const chosen = rc.filter((r) => sel.includes(r.key));
   const addressees = invited.filter((p) => !chosen.length || chosen.some((r) => r.party.id === p.id));
   const viaLawyer = (p: Party) => chosen.some((r) => r.party.id === p.id && r.lawyer) && !chosen.some((r) => r.party.id === p.id && !r.lawyer);
-  const tpl = EV_TPL[e.type as "اجتماع" | "معاينة"] ?? EV_TPL["اجتماع"];
-  const vars = evMailVars(c, e, office, addressees, viaLawyer);
+  const tpl = arb ? ARB_EV_TPL[e.type] ?? ARB_EV_TPL["جلسة استماع"] : EV_TPL[e.type as "اجتماع" | "معاينة"] ?? EV_TPL["اجتماع"];
+  const vars = { ...evMailVars(c, e, office, addressees, viaLawyer), ...(arb ? { اسم_الخبير: arb.sign } : {}) };
   const auto = { subject: fillTpl(tpl.subject, vars), body: fillTpl(tpl.body, vars) };
   const [subject, setSubject] = useState(auto.subject);
   const [body, setBody] = useState(auto.body);
@@ -70,7 +71,7 @@ export default function EventMail({ c, e, office, onClose }: { c: Case; e: Ev; o
             {r.label} <span dir="ltr" className="text-muted">{r.email}</span>
           </label>
         ))}
-        {!rc.length && <p className="text-amber-700">لا يوجد بريد مسجّل للأطراف المدعوّين ولا لمحاميهم. أضفه من بيانات الدعوى، أو اكتبه أدناه.</p>}
+        {!rc.length && <p className="text-amber-700">لا يوجد بريد مسجّل للأطراف المدعوّين ولا لوكلائهم. أضفه من {arb ? "أطراف التحكيم" : "بيانات الدعوى"}، أو اكتبه أدناه.</p>}
         <input dir="ltr" value={extra} onChange={(ev) => setExtra(ev.target.value)} placeholder="بريد إضافي (افصل بفاصلة)" className={inputCls} />
         <input dir="ltr" value={cc} onChange={(ev) => setCc(ev.target.value)} placeholder="نسخة (CC)" className={inputCls} />
       </div>
