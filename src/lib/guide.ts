@@ -93,21 +93,32 @@ export const GUIDE: GuideTask[] = [
     },
   },
   {
-    id: "ref-format", stage: "start", icon: "hash", title: "صيغة الرقم المرجعي وقوالب الأسئلة", who: "مدير المكتب", href: "/settings?tab=refs", open: "الإعدادات",
+    id: "ref-format", stage: "start", icon: "hash", title: "صيغة الرقم المرجعي", who: "مدير المكتب", href: "/settings?tab=refs", open: "الإعدادات",
     intro: "في «الإعدادات»، تبويب «الأرقام المرجعية»:",
     steps: [
       "صيغة الرقم المرجعي لصادر مكتبك، ويظهر تحتها مثال بالشكل النهائي.",
       "أزرار الإضافة: رقم القيد، ورمز المستند، والتسلسل، والسنة، ورقم الدعوى. اضغط ما تريد فيُضاف إلى الصيغة.",
       "«الصيغة القياسية» تعيد الصيغة المقترحة.",
-      "مهلة الرد الافتراضية على الأسئلة بالأيام.",
-      "اسم قالب الأسئلة، مثل: مقاولات، إيجارات.",
-      "أسئلة القالب: سؤال في كل سطر. تختاره لاحقًا عند إعداد خطابات الأسئلة.",
       "«حفظ».",
     ],
     notes: ["التسلسل يبدأ من 001 مع كل سنة جديدة، والأرقام الصادرة سابقًا تبقى كما صدرت."],
     shot: {
-      path: "/settings?tab=refs", clip: frm("الأرقام المرجعية والأسئلة"), maxH: 1300,
-      marks: ["input[name=refPattern]", 'button:has-text("+ رقم قيد الخبير")', 'button:has-text("الصيغة القياسية")', "input[name=defaultReplyDays]", "input[name=tpl_name] >> nth=0", "textarea[name=tpl_body] >> nth=0", `${frm("الأرقام المرجعية والأسئلة")} button:has-text("حفظ")`],
+      path: "/settings?tab=refs", clip: frm("الأرقام المرجعية"), maxH: 700,
+      marks: ["input[name=refPattern]", 'button:has-text("+ رقم قيد الخبير")', 'button:has-text("الصيغة القياسية")', `${frm("الأرقام المرجعية")} button:has-text("حفظ")`],
+    },
+  },
+  {
+    id: "q-templates", stage: "start", icon: "file", title: "أسئلة الخبير ومهلة الرد", who: "مدير المكتب", href: "/settings?tab=templates", open: "الإعدادات",
+    intro: "في «الإعدادات»، تبويب «نماذج الخبير (قوالب Word)»، أسفل الصفحة قسم «أسئلة الخبير»:",
+    steps: [
+      "مهلة الرد المقترحة بالأيام: تُكتب في خطاب الأسئلة وخطاب بدء المأمورية، وتعدّلها في كل خطاب.",
+      "اسم قالب الأسئلة، مثل: مقاولات، إيجارات.",
+      "أسئلة القالب: سؤال في كل سطر. تختاره لاحقًا عند إعداد خطابات الأسئلة داخل الدعوى.",
+      "«حفظ».",
+    ],
+    shot: {
+      path: "/settings?tab=templates", clip: frm("أسئلة الخبير"), maxH: 1100,
+      marks: ["input[name=defaultReplyDays]", "input[name=tpl_name] >> nth=0", "textarea[name=tpl_body] >> nth=0", `${frm("أسئلة الخبير")} button:has-text("حفظ")`],
     },
   },
   {

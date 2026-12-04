@@ -57,7 +57,8 @@ async function saveOffice(_: unknown, form: FormData): Promise<{ ok: boolean; te
 }
 
 
-async function saveWork(_: unknown, form: FormData): Promise<{ ok: boolean; text: string }> {
+// the expert's question templates and the default reply period of his letters to the parties
+async function saveQuestions(_: unknown, form: FormData): Promise<{ ok: boolean; text: string }> {
   "use server";
   const ctx = await getCtx();
   const supabase = await createClient();
@@ -69,19 +70,29 @@ async function saveWork(_: unknown, form: FormData): Promise<{ ok: boolean; text
     const qs = (bodies[i] ?? "").split("\n").map((q) => q.trim()).filter(Boolean);
     if (n && qs.length) qTemplates[n] = qs;
   });
-  // the question templates are expertise settings: an arbitration-only office saves the pattern alone
-  const data = form.has("tpl_name")
-    ? { ...((cur?.data as object) ?? {}), defaultReplyDays: Math.max(1, Number(form.get("defaultReplyDays") || 5)), qTemplates }
-    : { ...((cur?.data as object) ?? {}) };
+  const data = { ...((cur?.data as object) ?? {}), defaultReplyDays: Math.max(1, Number(form.get("defaultReplyDays") || 5)), qTemplates };
+  const [{ error }] = await Promise.all([
+    supabase.from("office_settings").upsert({ office_id: ctx.officeId, data, updated_at: new Date().toISOString() }),
+    supabase.from("activity").insert({ office_id: ctx.officeId, action: "تعديل أسئلة الخبير", detail: { side: "expertise" } }),
+  ]);
+  if (error) return { ok: false, text: "تعذّر الحفظ: " + error.message };
+  revalidatePath("/settings");
+  return { ok: true, text: "تم الحفظ" };
+}
+
+// the pattern of the office's reference numbers
+async function saveRefs(_: unknown, form: FormData): Promise<{ ok: boolean; text: string }> {
+  "use server";
+  const ctx = await getCtx();
+  const supabase = await createClient();
   const pattern = String(form.get("refPattern") || "").trim();
   if (!pattern.includes("{تسلسل}")) return { ok: false, text: "صيغة الرقم المرجعي يجب أن تحتوي على التسلسل {تسلسل}." };
-  const [{ error }, { error: e2 }] = await Promise.all([
-    supabase.from("office_settings").upsert({ office_id: ctx.officeId, data, updated_at: new Date().toISOString() }),
+  const [{ error }] = await Promise.all([
     supabase.from("offices").update({ ref_pattern: pattern }).eq("id", ctx.officeId),
-    supabase.from("activity").insert({ office_id: ctx.officeId, action: "تعديل إعدادات المكتب", detail: { side: ctx.mode } }),
+    supabase.from("activity").insert({ office_id: ctx.officeId, action: "تعديل صيغة الرقم المرجعي", detail: { side: ctx.mode } }),
   ]);
-  if (error || e2) return { ok: false, text: "تعذّر الحفظ: " + (error ?? e2)!.message };
-  revalidatePath("/settings"); // only this page shows these values; other pages read them fresh when opened
+  if (error) return { ok: false, text: "تعذّر الحفظ: " + error.message };
+  revalidatePath("/settings");
   return { ok: true, text: "تم الحفظ" };
 }
 
@@ -225,30 +236,9 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
       </SaveForm>
       )}
       {tab === "refs" && (
-      <SaveForm action={saveWork} canSave={isAdmin} className="space-y-4 rounded-xl border border-line bg-white p-5">
-        <h2 className="font-semibold">الأرقام المرجعية والأسئلة</h2>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="sm:col-span-2">
-            <RefPatternField initial={office?.ref_pattern ?? ""} reg={office?.expert_reg ?? ""} disabled={!isAdmin} />
-          </div>
-{ctx.activities.includes("expertise") && (
-          <label className="block">
-            <span className="text-sm text-muted">مهلة الرد الافتراضية على الأسئلة (أيام)</span>
-            <input name="defaultReplyDays" type="number" min={1} defaultValue={st.defaultReplyDays} disabled={!isAdmin} className="mt-1 w-full rounded-lg border border-line px-3 py-2 disabled:bg-background" />
-          </label>
-          )}
-        </div>
-        {ctx.activities.includes("expertise") && (
-        <div className="space-y-3">
-          <span className="text-sm text-muted">قوالب الأسئلة (سؤال في كل سطر). لإضافة قالب جديد اكتب اسمه وأسئلته في الخانات الفارغة.</span>
-          {[...tpls, ["", []] as [string, string[]]].map(([name, qs], i) => (
-            <div key={i} className="space-y-1 rounded-lg border border-line p-3">
-              <input name="tpl_name" defaultValue={name} placeholder="اسم القالب (مثل: مقاولات، إيجارات)" disabled={!isAdmin} className="w-full rounded-lg border border-line px-3 py-1.5 font-semibold disabled:bg-background" />
-              <textarea name="tpl_body" rows={name ? 6 : 3} defaultValue={qs.join("\n")} disabled={!isAdmin} className="w-full rounded-lg border border-line px-3 py-2 text-sm leading-7 disabled:bg-background" />
-            </div>
-          ))}
-        </div>
-        )}
+      <SaveForm action={saveRefs} canSave={isAdmin} className="space-y-4 rounded-xl border border-line bg-white p-5">
+        <h2 className="font-semibold">الأرقام المرجعية</h2>
+        <RefPatternField initial={office?.ref_pattern ?? ""} reg={office?.expert_reg ?? ""} disabled={!isAdmin} />
       </SaveForm>
       )}
       {tab === "templates" && (
@@ -270,6 +260,28 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
           ))}
         </div>
       </section>
+      )}
+      {tab === "templates" && (
+      <SaveForm action={saveQuestions} canSave={isAdmin} className="space-y-4 rounded-xl border border-line bg-white p-5">
+        <div>
+          <h2 className="font-semibold">أسئلة الخبير</h2>
+          <p className="text-sm leading-7 text-muted">محتوى خطاب «أسئلة واستفسارات الخبير» إلى الأطراف. تختار القالب داخل الدعوى فتُملأ أسئلته، ثم تعدّلها لتلك الدعوى.</p>
+        </div>
+        <label className="block max-w-xs">
+          <span className="text-sm font-medium">مهلة الرد المقترحة (أيام)</span>
+          <input name="defaultReplyDays" type="number" min={1} defaultValue={st.defaultReplyDays} disabled={!isAdmin} className="mt-1 w-full rounded-lg border border-line px-3 py-2 disabled:bg-background" />
+          <span className="mt-1 block text-xs text-muted">تُكتب في خطاب الأسئلة وخطاب بدء المأمورية، وتعدّلها في كل خطاب.</span>
+        </label>
+        <div className="space-y-3">
+          <span className="text-sm font-medium">قوالب الأسئلة <span className="font-normal text-muted">(سؤال في كل سطر. لقالب جديد اكتب اسمه وأسئلته في الخانات الفارغة)</span></span>
+          {[...tpls, ["", []] as [string, string[]]].map(([name, qs], i) => (
+            <div key={i} className="space-y-1 rounded-lg border border-line p-3">
+              <input name="tpl_name" defaultValue={name} placeholder="اسم القالب (مثل: مقاولات، إيجارات)" disabled={!isAdmin} className="w-full rounded-lg border border-line px-3 py-1.5 font-semibold disabled:bg-background" />
+              <textarea name="tpl_body" rows={name ? 6 : 3} defaultValue={qs.join("\n")} disabled={!isAdmin} className="w-full rounded-lg border border-line px-3 py-2 text-sm leading-7 disabled:bg-background" />
+            </div>
+          ))}
+        </div>
+      </SaveForm>
       )}
       {tab === "arb_templates" && (
       <section className="space-y-3 rounded-xl border border-line bg-white p-5">
