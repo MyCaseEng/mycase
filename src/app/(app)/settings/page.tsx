@@ -4,6 +4,7 @@ import { getCtx } from "@/lib/office";
 import { getSettings } from "@/lib/settings";
 import { QTPL_DEFAULT } from "@/lib/refs";
 import { FORM_KINDS } from "@/lib/forms";
+import { ARB_FORM_KINDS } from "@/lib/arb-forms";
 import { SRCS } from "@/lib/format";
 import TemplateRow from "./template-row";
 import RefPatternField from "./ref-pattern";
@@ -33,7 +34,10 @@ async function saveOffice(_: unknown, form: FormData): Promise<{ ok: boolean; te
     .eq("id", ctx.officeId);
   if (error) return { ok: false, text: "تعذّر الحفظ: " + error.message };
   if (form.has("arb_reg")) {
-    const { error: e1 } = await supabase.from("offices").update({ arb_reg: String(form.get("arb_reg") || "").trim() || null }).eq("id", ctx.officeId);
+    const { error: e1 } = await supabase
+      .from("offices")
+      .update({ arb_reg: String(form.get("arb_reg") || "").trim() || null, arb_centers: String(form.get("arb_centers") || "").trim() || null })
+      .eq("id", ctx.officeId);
     if (e1) return { ok: false, text: /arb_/.test(e1.message) ? "يلزم تشغيل تحديث قاعدة البيانات 0032 أولاً." : "تعذّر الحفظ: " + e1.message };
   }
   // what the office practises (update 0032). An activity that still has files cannot be removed.
@@ -60,7 +64,7 @@ async function saveArbSettings(_: unknown, form: FormData): Promise<{ ok: boolea
   if (ctx.role !== "admin") return { ok: false, text: "للخبير فقط." };
   const supabase = await createClient();
   const t = (k: string) => String(form.get(k) || "").trim();
-  const { error } = await supabase.from("offices").update({ arb_profession: t("arb_profession") || null, arb_centers: t("arb_centers") || null }).eq("id", ctx.officeId);
+  const { error } = await supabase.from("offices").update({ arb_profession: t("arb_profession") || null }).eq("id", ctx.officeId);
   if (error) return { ok: false, text: /arb_/.test(error.message) ? "يلزم تشغيل تحديث قاعدة البيانات 0032 أولاً." : "تعذّر الحفظ: " + error.message };
   const { data: cur } = await supabase.from("office_settings").select("data").eq("office_id", ctx.officeId).maybeSingle();
   const arbDefaults = { seat: t("seat"), language: t("language"), law: t("law"), currency: t("currency"), rules: t("rules"), replyDays: Math.max(1, Number(t("replyDays") || 14)) };
@@ -179,6 +183,13 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
                   </label>
                 )}
               </div>
+              {arb && (
+                <label className="block">
+                  <span className="text-sm font-medium">مراكز التحكيم المدرج فيها <span className="font-normal text-muted">(إن وُجدت)</span></span>
+                  <input name="arb_centers" defaultValue={(office as { arb_centers?: string } | null)?.arb_centers ?? ""} disabled={!isAdmin} placeholder="مثل: مركز قطر الدولي للتوفيق والتحكيم، غرفة قطر" className={field} />
+                  <span className="mt-1 block text-xs text-muted">مركز أو أكثر، يُفصل بينها بفاصلة. للتعريف بالمكتب، ولا تُطبع في النماذج.</span>
+                </label>
+              )}
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className="block">
                   <span className="text-sm font-medium">هاتف المكتب</span>
@@ -273,7 +284,6 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
           v={{
             profession: (office as { arb_profession?: string } | null)?.arb_profession ?? "",
             reg: (office as { arb_reg?: string } | null)?.arb_reg ?? "",
-            centers: (office as { arb_centers?: string } | null)?.arb_centers ?? "",
           }}
           d={st.arbDefaults}
           name={office?.expert_name ?? ctx.displayName}
@@ -284,7 +294,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
       )}
       {tab === "templates" && (
       <section className="space-y-3 rounded-xl border border-line bg-white p-5">
-        <h2 className="font-semibold">النماذج وقوالب Word</h2>
+        <h2 className="font-semibold">نماذج الخبير (قوالب Word)</h2>
         <p className="text-sm leading-7 text-muted">
           تستعمل المنصة نماذجها القياسية تلقائياً، بترويسة مكتبك وبياناته. إن أردت صياغة أو ترويسة خاصة بمكتبك لنموذج معيّن، ارفع قالبك فيحل محل القياسي عندك. ويمكن رفع قالب لجهة تكليف معيّنة (مثل جمعية المهندسين) فيُستعمل لدعاويها فقط.
         </p>
@@ -296,6 +306,27 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
               label={label}
               items={(wordTpls ?? []).filter((x) => x.kind === k).map((x) => ({ src: x.assign_src, fileName: x.file_name, updatedAt: x.updated_at }))}
               srcs={SRCS.map(([v, l]) => [v, l])}
+              isAdmin={isAdmin}
+            />
+          ))}
+        </div>
+      </section>
+      )}
+      {tab === "arb_templates" && (
+      <section className="space-y-3 rounded-xl border border-line bg-white p-5">
+        <h2 className="font-semibold">نماذج المحكّم (قوالب Word)</h2>
+        <p className="text-sm leading-7 text-muted">
+          نماذج ملفات التحكيم: الإخطارات والمحاضر والأوامر الإجرائية والحكم. تستعمل المنصة نماذجها القياسية تلقائياً، بترويسة مكتبك واسم المحكّم ورقم قيده. إن أردت صياغة مكتبك لنموذج معيّن، نزّل القياسي وعدّله ثم ارفعه، فيحل محل القياسي في كل ملفات التحكيم.
+        </p>
+        {!ctx.activities.includes("arbitration") && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">التحكيم غير مفعّل في مكتبك. فعّله من «بيانات المكتب» ← «نشاط المكتب».</p>}
+        <div className="divide-y divide-line rounded-lg border border-line">
+          {ARB_FORM_KINDS.map(([k, label]) => (
+            <TemplateRow
+              key={k}
+              kind={k}
+              label={label}
+              items={(wordTpls ?? []).filter((x) => x.kind === k && !x.assign_src).map((x) => ({ src: null, fileName: x.file_name, updatedAt: x.updated_at }))}
+              srcs={[]}
               isAdmin={isAdmin}
             />
           ))}

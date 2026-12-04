@@ -109,7 +109,6 @@ function Chooser({ c, a, items, office, req, canWrite, onClose, onOpen }: { c: C
       kind: d.kind,
       src: null,
       country: office.country,
-      standardOnly: true,
       build: (ref) => arbForm(d.kind, { c, a, items, office }, ref, opts),
       refLabel: d.cat,
       issue: canWrite ? () => issueRef(c.id, d.cat, d.label + about + who, evObj?.id ?? null) : undefined,

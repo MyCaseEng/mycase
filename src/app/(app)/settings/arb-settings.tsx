@@ -35,7 +35,7 @@ export default function ArbSettings({
   name,
   disabled,
 }: {
-  v: { profession: string; reg: string; centers: string };
+  v: { profession: string; reg: string };
   d: { seat: string; language: string; law: string; currency: string; rules: string; replyDays: number };
   name: string;
   disabled: boolean;
@@ -45,7 +45,7 @@ export default function ArbSettings({
   const line = [name || "اسم صاحب المكتب", p, r ? `رقم القيد في جدول المحكّمين: ${r}` : ""].filter(Boolean).join(" — ");
   return (
     <div className="space-y-5">
-      <Section n={1} title="صفة المحكّم" sub="تُطبع في ترويسة نماذج التحكيم مع اسمك ورقم قيدك (من «بيانات المكتب»).">
+      <Section n={1} title="صفة المحكّم" sub="تُطبع في ترويسة نماذج التحكيم مع اسمك ورقم قيدك. الاسم ورقم القيد ومراكز التحكيم في «بيانات المكتب».">
         <div className="grid gap-4 sm:grid-cols-2">
           <F label="الصفة المهنية" hint="مهنتك فقط، دون اسمك. الاسم يؤخذ من «بيانات المكتب».">
             <input name="arb_profession" value={p} onChange={(e) => setP(e.target.value)} disabled={disabled} list="professions" placeholder="مثل: مهندس مدني، محامٍ، محاسب قانوني" className={input} />
@@ -54,9 +54,6 @@ export default function ArbSettings({
                 <option key={x} value={x} />
               ))}
             </datalist>
-          </F>
-          <F label="مراكز التحكيم المدرج فيها" hint="اختياري. للعرض في ملفك فقط، ولا يُطبع في النماذج.">
-            <input name="arb_centers" defaultValue={v.centers} disabled={disabled} placeholder="مثل: مركز قطر الدولي للتوفيق والتحكيم" className={input} />
           </F>
         </div>
         <div className="rounded-lg border border-dashed border-brand/40 bg-brand-soft p-3">

@@ -7,6 +7,7 @@ import { uploadTemplate, deleteTemplate } from "./template-actions";
 type Item = { src: string | null; fileName: string | null; updatedAt: string | null };
 
 // One kind of document: the general template, plus optional ones per assigning body (different letterhead).
+// srcs empty: one template per kind (the arbitration forms have no assigning bodies)
 export default function TemplateRow({ kind, label, items, srcs, isAdmin }: { kind: string; label: string; items: Item[]; srcs: string[][]; isAdmin: boolean }) {
   const [pending, start] = useTransition();
   const [err, setErr] = useState("");
@@ -44,7 +45,7 @@ export default function TemplateRow({ kind, label, items, srcs, isAdmin }: { kin
           )}
         </div>
       ))}
-      {isAdmin && (
+      {isAdmin && srcs.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 pr-4 text-xs">
           <select value={addSrc} onChange={(e) => setAddSrc(e.target.value)} className="rounded-lg border border-line px-2 py-1">
             <option value="">+ قالب بترويسة خاصة لجهة تكليف…</option>
