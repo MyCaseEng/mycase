@@ -11,7 +11,8 @@ export default async function CasesPage() {
   const ctx = await getCtx();
   if (ctx.mode === "arbitration") {
     const [arbCases, arb] = await Promise.all([listCases(ctx.officeId, "arbitration"), loadArbOffice(ctx.officeId)]);
-    return <ArbList cases={arbCases} arbOf={arb.arbOf} itemsOf={arb.itemsOf} canWrite={ctx.role !== "viewer"} ready={arb.ready} />;
+    const canSample = (ctx.role === "admin" || ctx.role === "manager") && arb.ready && !arbCases.some((c) => c.is_sample);
+    return <ArbList cases={arbCases} arbOf={arb.arbOf} itemsOf={arb.itemsOf} canWrite={ctx.role !== "viewer"} ready={arb.ready} canSample={canSample} />;
   }
   const [cases, members, office] = await Promise.all([listCases(ctx.officeId, "expertise"), listMembers(ctx.officeId), getOfficeInfo(ctx.officeId)]);
   const t = todayStr();

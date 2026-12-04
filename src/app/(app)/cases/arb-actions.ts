@@ -7,6 +7,7 @@ import { getCtx } from "@/lib/office";
 import { listCases } from "@/lib/cases";
 import { findConflicts, type ArbCase, type ArbItem, type ConflictHit, type ItemKind } from "@/lib/arb";
 import { normRole, roleSide, todayStr } from "@/lib/format";
+import { createSampleArb } from "@/lib/sample";
 
 export type Res = { ok: boolean; text: string } | null;
 const AR: Record<string, string> = { "42501": "لا تملك صلاحية هذا الإجراء.", "42P01": "يلزم تشغيل تحديث قاعدة البيانات 0032 أولاً.", PGRST205: "يلزم تشغيل تحديث قاعدة البيانات 0032 أولاً." };
@@ -187,4 +188,17 @@ export async function deleteItem(caseId: string, id: string, kind: ItemKind): Pr
   await log(`حذف ${ITEM_LABEL[kind]}`, caseId);
   fresh(caseId);
   return { ok: true, text: "حُذف." };
+}
+
+// a sample arbitration file (invented data), to explore the arbitration side
+export async function insertSampleArb(): Promise<Res> {
+  const ctx = await getCtx();
+  if (ctx.role !== "admin" && ctx.role !== "manager") return { ok: false, text: "للخبير ومدير المكتب فقط." };
+  const supabase = await createClient();
+  const { data: o } = await supabase.from("offices").select("expert_name").eq("id", ctx.officeId).single();
+  const id = await createSampleArb(supabase, ctx.officeId, ctx.userId, o?.expert_name || ctx.displayName);
+  if (!id) return { ok: false, text: "تعذّر إدراج الملف التجريبي. تأكد من تشغيل تحديث قاعدة البيانات 0032." };
+  await supabase.from("activity").insert({ office_id: ctx.officeId, action: "إدراج ملف تحكيم تجريبي", case_id: id, detail: { side: "arbitration" } });
+  revalidatePath("/cases");
+  redirect(`/cases/${id}`);
 }

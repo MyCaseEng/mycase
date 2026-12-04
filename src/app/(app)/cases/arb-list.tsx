@@ -3,12 +3,23 @@ import Link from "next/link";
 import type { Case } from "@/lib/cases";
 import { MY_ROLE, arbAlerts, awardDeadline, currentStage, stages, type ArbCase, type ArbItem } from "@/lib/arb";
 import { dayDiff, days, fmtD } from "@/lib/format";
+import { insertSampleArb } from "./arb-actions";
 
-export default function ArbList({ cases, arbOf, itemsOf, canWrite, ready }: { cases: Case[]; arbOf: (id: string) => ArbCase | null; itemsOf: (id: string) => ArbItem[]; canWrite: boolean; ready: boolean }) {
+export default function ArbList({ cases, arbOf, itemsOf, canWrite, ready, canSample }: { cases: Case[]; arbOf: (id: string) => ArbCase | null; itemsOf: (id: string) => ArbItem[]; canWrite: boolean; ready: boolean; canSample?: boolean }) {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="flex-1 text-2xl font-bold">ملفات التحكيم</h1>
+        {canSample && (
+          <form
+            action={async () => {
+              "use server";
+              await insertSampleArb();
+            }}
+          >
+            <button className="rounded-lg border border-line bg-white px-4 py-2 text-sm hover:border-brand">إدراج ملف تحكيم تجريبي</button>
+          </form>
+        )}
         {canWrite && ready && (
           <Link href="/cases/new" className="rounded-lg bg-ink px-4 py-2 font-semibold text-white hover:bg-ink-hover">
             + طلب تحكيم جديد
@@ -51,6 +62,7 @@ export default function ArbList({ cases, arbOf, itemsOf, canWrite, ready }: { ca
                       <Link href={`/cases/${c.id}`} className="hover:text-brand">
                         {c.case_no ?? "—"}
                       </Link>
+                      {c.is_sample && <span className="mr-2 inline-block rounded-full bg-violet-100 px-2 py-0.5 text-[11px] font-normal text-violet-800">تجريبي</span>}
                     </td>
                     <td className="px-3 py-3">
                       {c.parties.filter((p) => p.side === 1).map((p) => p.name).join("، ") || "—"} <span className="text-muted">ضد</span> {c.parties.filter((p) => p.side === 2).map((p) => p.name).join("، ") || "—"}

@@ -1,7 +1,7 @@
 import "server-only";
 // Create the office of a new expert (they become its admin), with the sample case. Returns a clear error instead of failing silently.
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { createSampleCase } from "@/lib/sample";
+import { createSampleCase, createSampleArb } from "@/lib/sample";
 import { validCountry } from "@/lib/countries";
 import { validSpecialty } from "@/lib/specialties";
 import { TERMS_VERSION } from "@/lib/terms";
@@ -61,8 +61,9 @@ export async function makeOffice(supabase: SupabaseClient, f: OfficeFields, opts
         ...(f.reg ? {} : { ref_pattern: "{نوع}/{تسلسل}/{سنة}" }),
       })
       .eq("id", officeId);
-  // the sample case shows the expertise side; an arbitration-only office starts empty
+  // a sample file for each side the office practises
   if (f.activities.includes("expertise")) await createSampleCase(supabase, officeId as string, uid);
+  if (f.activities.includes("arbitration")) await createSampleArb(supabase, officeId as string, uid, f.display || "");
   // make sure the account really sees its office before sending it in
   const { data: mine, error: me } = await supabase.from("members").select("office_id, offices(name)").eq("user_id", uid).eq("is_active", true).limit(1).maybeSingle();
   if (me || !mine) return { ok: false, text: "أُنشئ المكتب لكن تعذّر ربط حسابك به: " + (me?.message ?? "لا توجد عضوية") + ". راسل الدعم." };
