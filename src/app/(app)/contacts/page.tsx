@@ -17,7 +17,7 @@ export default async function ContactsPage() {
   // where each name appears in the files: as a party, or as a party's lawyer
   const seen = new Map<string, Appearance[]>();
   const found = new Map<string, { name: string; category: string; address: string | null; phone: string | null; email: string | null }>();
-  for (const c of cases) {
+  for (const c of cases.filter((x) => !x.is_sample)) { // the sample files' invented names stay out
     const label = `${c.case_no ? normCaseNo(c.case_no) : "بدون رقم"}${kindOf(c) === "arbitration" ? " (تحكيم)" : c.case_type ? " " + c.case_type : ""}`;
     for (const p of c.parties) {
       const entries: [string, string, boolean, string | null, string | null, string | null][] = [[p.name, normRole(p.role), false, p.phone, p.email, p.address ?? null]];

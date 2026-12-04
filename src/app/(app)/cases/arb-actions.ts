@@ -8,6 +8,7 @@ import { listCases } from "@/lib/cases";
 import { findConflicts, type ArbCase, type ArbItem, type ConflictHit, type ItemKind } from "@/lib/arb";
 import { normRole, roleSide, todayStr } from "@/lib/format";
 import { createSampleArb } from "@/lib/sample";
+import { addToDirectory } from "@/lib/directory";
 
 export type Res = { ok: boolean; text: string } | null;
 const AR: Record<string, string> = { "42501": "لا تملك صلاحية هذا الإجراء.", "42P01": "يلزم تشغيل تحديث قاعدة البيانات 0032 أولاً.", PGRST205: "يلزم تشغيل تحديث قاعدة البيانات 0032 أولاً." };
@@ -103,6 +104,7 @@ export async function createArb(_: Res, f: FormData): Promise<Res> {
     };
   });
   await supabase.from("parties").insert(parties.map((p, i) => ({ ...p, role: normRole(p.role), side: roleSide(p.role), case_id: c.id, office_id: ctx.officeId, sort: i })));
+  await addToDirectory(supabase, ctx.officeId, parties);
   const conflict = f.get("conflict_reviewed") === "on";
   const row: Partial<ArbCase> & { case_id: string; office_id: string } = {
     case_id: c.id,

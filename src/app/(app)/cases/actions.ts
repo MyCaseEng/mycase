@@ -1,5 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { addToDirectory } from "@/lib/directory";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getCtx } from "@/lib/office";
@@ -64,6 +65,7 @@ export async function createCase(_: Res, f: FormData): Promise<Res> {
     await supabase.from("parties").insert(
       parties.map((p, i) => ({ ...p, role: normRole(p.role), side: roleSide(p.role), case_id: data.id, office_id: ctx.officeId, sort: i }))
     );
+  await addToDirectory(supabase, ctx.officeId, parties);
   await log("إنشاء دعوى", data.id, caseRef(fields) || parties.map((p) => p.name).join(" ضد "));
   revalidatePath("/cases");
   redirect(`/cases/${data.id}`);
@@ -104,6 +106,7 @@ export async function saveParty(caseId: string, partyId: string | null, _: Res, 
     : supabase.from("parties").insert({ ...row, case_id: caseId, office_id: ctx.officeId, sort: Date.now() % 100000 });
   const { error } = await q;
   if (error) return err(error);
+  await addToDirectory(supabase, ctx.officeId, [row]);
   await log(partyId ? "تعديل طرف" : "إضافة طرف", caseId, null, { name: row.name });
   revalidatePath(`/cases/${caseId}`);
   return { ok: true, text: "حُفظ." };
@@ -254,6 +257,7 @@ export async function createImportedCase(_: Res, f: FormData): Promise<Res> {
     );
   if (sessions.length)
     await supabase.from("events").insert(sessions.filter((x) => x.date).map((x) => ({ case_id: data.id, office_id: ctx.officeId, type: "جلسة", date: x.date, note: x.note || null })));
+  await addToDirectory(supabase, ctx.officeId, parties);
   await log("إنشاء دعوى من PDF", data.id, caseRef(fields) || parties.map((p) => p.name).slice(0, 2).join(" ضد "));
   revalidatePath("/cases");
   redirect(`/cases/${data.id}`);
@@ -287,6 +291,7 @@ export async function applyImportToCase(
     );
   if (sessions.length)
     await supabase.from("events").insert(sessions.map((x) => ({ case_id: caseId, office_id: ctx.officeId, type: "جلسة", date: x.date, note: x.note || null })));
+  await addToDirectory(supabase, ctx.officeId, parties);
   await log("تحديث الدعوى من PDF", caseId, null, { name: `${Object.keys(clean).length} حقل · ${parties.length} طرف · ${sessions.length} جلسة` });
   revalidatePath(`/cases/${caseId}`);
   revalidatePath("/cases");
