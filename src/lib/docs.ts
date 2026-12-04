@@ -246,48 +246,54 @@ export function qLetterVars(c: Case, l: QLetter, ref: string, office: OfficeInfo
   };
 }
 
-export function qMailBody(c: Case, l: QLetter, ref: string, office: OfficeInfo, addr: Addr) {
+// The email that goes with a letter to a party: a short covering text, one per kind of letter — the questions,
+// items or text themselves are in the attached letter, never repeated in the email — then the attachments list.
+export function corrMailText(c: Case, l: QLetter, label: string, office: OfficeInfo, addr: Addr, attLines: string[]) {
+  const from = c.authority ? ` من ${c.authority}` : "";
+  const period = `خلال ${qDaysTxt(l.days)} من تاريخه${l.due ? ` (أي في موعد أقصاه ${dayName(l.due)} ${fmtD(l.due)})` : ""}`;
+  const reply = l.needs_reply !== false;
+  const kind = l.kind ?? "questions";
+  const lead =
+    kind === "questions"
+      ? `في إطار المأمورية المسندة إلينا${from} في الدعوى المذكورة أعلاه، نرجو منكم تزويدنا بالرد على الأسئلة والاستفسارات المرفقة ${period}، مع إرفاق المستندات اللازمة.`
+      : kind === "start"
+        ? `نفيدكم بأنه ورد إلينا تكليف${from} بمباشرة أعمال الخبرة في الدعوى المذكورة أعلاه، ونرفق لكم خطاب الإخطار ببدء المأمورية، ونرجو موافاتنا بما ورد فيه ${period}.`
+        : kind === "docs_request"
+          ? `في إطار المأمورية المسندة إلينا${from} في الدعوى المذكورة أعلاه، نرجو منكم تزويدنا بالمستندات المبينة في الخطاب المرفق ${period}.`
+          : kind === "clarify"
+            ? `في إطار المأمورية المسندة إلينا${from} في الدعوى المذكورة أعلاه، نرجو منكم موافاتنا بالتوضيحات المبينة في الخطاب المرفق ${period}.`
+            : kind === "minutes"
+              ? `نرفق لكم طيه نسخة من المحضر في الدعوى المذكورة أعلاه، للاطلاع والعلم.`
+              : `نرفق لكم طيه ${label} في الدعوى المذكورة أعلاه${reply ? `، ونرجو الرد ${period}` : ""}.`;
   return [
     `${addr.title} / ${addr.name}          ${addr.honor}`,
     addr.agent,
-    "تحية طيبة وبعد،",
     "",
-    `الموضوع: أسئلة واستفسارات الخبير في الدعوى ${caseRef(c)}`,
-    "",
-    `في إطار المأمورية المسندة إلينا${c.authority ? " من " + c.authority : ""} في الدعوى المذكورة أعلاه، نرجو منكم تزويدنا بالرد على الأسئلة والاستفسارات التالية خلال ${qDaysTxt(l.days)} من تاريخه${l.due ? ` (أي في موعد أقصاه ${dayName(l.due)} ${fmtD(l.due)})` : ""}، مع إرفاق المستندات اللازمة.`,
-    "",
-    ...l.questions.map((q, k) => `${k + 1}. ${q}`),
-    "",
-    `مرفق: خطاب الأسئلة والاستفسارات${ref ? " رقم " + ref : ""}.`,
-    "",
-    "وتفضلوا بقبول فائق التقدير والاحترام،",
-    signLine(office.specialty, office.expertName),
-  ]
-    .filter((x) => x !== "" || true)
-    .join("\n")
-    .replace(/\n\n\n+/g, "\n\n");
-}
-
-// the email of any other letter to a party (kinds of «المراسلات الإجرائية»), the letter itself attached
-export function corrMailBody(c: Case, l: QLetter, label: string, ref: string, office: OfficeInfo, addr: Addr, dueLine: string) {
-  return [
-    `${addr.title} / ${addr.name}          ${addr.honor}`,
-    addr.agent,
     "تحية طيبة وبعد،",
     "",
     `الموضوع: ${label} في الدعوى ${caseRef(c)}`,
     "",
-    ...(l.body ?? "").split("\n").map((x) => x.trim()).filter(Boolean),
-    ...(l.questions.length ? ["", ...l.questions.map((q, k) => `${k + 1}. ${q}`)] : []),
-    ...(dueLine ? ["", dueLine] : []),
+    lead,
     "",
-    `مرفق: ${label}${ref ? " رقم " + ref : ""}.`,
+    ...attLines,
     "",
     "وتفضلوا بقبول فائق التقدير والاحترام،",
     signLine(office.specialty, office.expertName),
   ]
     .join("\n")
     .replace(/\n\n\n+/g, "\n\n");
+}
+
+// one line per attachment, in the office's wording: «مرفق: خطاب … رقم …», «مرفق نسخة من الحكم التمهيدي».
+export function attachmentLines(files: { key: string; name: string; on: boolean }[], label: string, ref: string) {
+  const out: string[] = [];
+  const letter = files.some((f) => f.on && (f.key === "word" || f.key === "signed"));
+  if (letter) out.push(`مرفق: خطاب ${label}${ref ? " رقم " + ref : ""}.`);
+  for (const f of files) {
+    if (!f.on || f.key === "word" || f.key === "signed") continue;
+    out.push(f.key === "judgment" ? "مرفق نسخة من الحكم التمهيدي." : `مرفق نسخة من ${f.name.replace(/\.pdf$/i, "")}.`);
+  }
+  return out;
 }
 
 export const TEMPLATE_KINDS: [string, string][] = [

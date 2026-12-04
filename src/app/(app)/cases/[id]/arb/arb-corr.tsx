@@ -7,7 +7,7 @@ import { useState, useTransition } from "react";
 import type { Case, Party } from "@/lib/cases";
 import { addDays, hearingsOf, itemsOf, NOTICE_METHOD, SIDE, type ArbCase, type ArbItem } from "@/lib/arb";
 import { arbForm } from "@/lib/arb-forms";
-import { partyAddr, sideLine, type OfficeInfo } from "@/lib/docs";
+import { attachmentLines, partyAddr, sideLine, type OfficeInfo } from "@/lib/docs";
 import { buildEml, safeName, saveBlob, bufToB64, DOCX_MIME } from "@/lib/docx";
 import { fmtD, normRole, todayStr } from "@/lib/format";
 import { Field, Modal, Msg, inputCls } from "@/components/ui";
@@ -326,8 +326,27 @@ function MailModal({ c, a, items, n, office, onClose }: { c: Case; a: ArbCase; i
     return `${ad.title} / ${ad.name} ${ad.honor}${ad.agent ? "\n" + ad.agent : ""}`;
   });
   const sign = `${a.my_role === "chair" ? "رئيس هيئة التحكيم" : a.my_role === "co" ? "عضو هيئة التحكيم" : a.my_role === "secretary" ? "أمين سر هيئة التحكيم" : "المحكّم"} / ${office.expertName || ""}`;
+  const letterName = `${label} ${c.case_no ?? ""} ${n.d1 ?? ""}`;
+  const [files, setFiles] = useState<MailFile[]>([
+    { key: "word", name: safeName(letterName) + ".docx", size: 0, on: true, make: async () => ({ name: safeName(letterName) + ".docx", type: DOCX_MIME, b64: bufToB64(await (await wordOf(c, a, items, office, n, null)).arrayBuffer()) }) },
+  ]);
+  // a short covering text per kind: what is asked or sent is in the attached letter, not repeated here
+  const k = kindOf(n);
+  const period = n.data.needs_reply && n.d2 ? ` في موعد أقصاه ${fmtD(n.d2)}` : "";
+  const lead =
+    k === "docs_request"
+      ? `تطلب هيئة التحكيم تقديم المستندات أو المذكرات المبينة في الخطاب المرفق${period}، مع إرسال نسخة منها إلى الطرف الآخر في الوقت نفسه.`
+      : k === "clarify"
+        ? `تطلب هيئة التحكيم موافاتها بالتوضيحات المبينة في الخطاب المرفق${period}، مع إرسال نسخة منها إلى الطرف الآخر.`
+        : k === "minutes"
+          ? "تُرسل إليكم هيئة التحكيم نسخة من المحضر المرفق، عملاً بالمادة 24(4) من القانون."
+          : k === "order"
+            ? "تُرسل إليكم هيئة التحكيم الأمر الإجرائي المرفق، ونرجو العمل بموجبه."
+            : `تُرسل إليكم هيئة التحكيم ${label} المرفق${n.data.needs_reply ? `، ونرجو الرد${period}` : ""}.`;
+  const attLines = attachmentLines(files, label, String(n.data.ref ?? ""));
   const auto = [
     greet.join("\n") || "السادة / الأطراف المحترمين",
+    "",
     "تحية طيبة وبعد،",
     "",
     `الموضوع: ${label} في التحكيم رقم ${c.case_no ?? ""}`,
@@ -337,21 +356,17 @@ function MailModal({ c, a, items, n, office, onClose }: { c: Case; a: ArbCase; i
     "ضد",
     sideLine(c, 2),
     "",
-    ...lines(n.data.body),
-    ...list(n.data.items).map((x, i) => `${i + 1}. ${x}`),
-    ...(dueLine(n) ? ["", dueLine(n)] : []),
+    lead,
     "",
-    `مرفق: ${label}${n.data.ref ? " رقم " + String(n.data.ref) : ""}.`,
+    ...attLines,
     "",
     "وتفضلوا بقبول فائق الاحترام والتقدير،",
     sign,
   ].join("\n").replace(/\n\n\n+/g, "\n\n");
   const [subject, setSubject] = useState(`${label} — التحكيم رقم ${c.case_no ?? ""}`);
-  const [body, setBody] = useState(auto);
-  const letterName = `${label} ${c.case_no ?? ""} ${n.d1 ?? ""}`;
-  const [files, setFiles] = useState<MailFile[]>([
-    { key: "word", name: safeName(letterName) + ".docx", size: 0, on: true, make: async () => ({ name: safeName(letterName) + ".docx", type: DOCX_MIME, b64: bufToB64(await (await wordOf(c, a, items, office, n, null)).arrayBuffer()) }) },
-  ]);
+  const [edited, setEdited] = useState<string | null>(null);
+  const body = edited ?? auto;
+  const setBody = (v: string) => setEdited(v);
   const toList = () => [...new Set([...chosen.map((r) => r.email), ...extra.split(/[,;،\s]+/).map((x) => x.trim()).filter(Boolean)])];
   const done = async () => saveItem(c.id, { ...n, data: { ...n.data, sent: true, method: "البريد الإلكتروني", files: files.filter((f) => f.on).map((f) => f.name) } });
   async function download() {
@@ -386,7 +401,7 @@ function MailModal({ c, a, items, n, office, onClose }: { c: Case; a: ArbCase; i
         <input value={subject} onChange={(e) => setSubject(e.target.value)} className={inputCls} />
       </label>
       <label className="mt-3 block text-sm">
-        <span className="text-muted">النص</span>
+        <span className="text-muted">النص {edited == null ? "(يتغيّر تلقائياً حسب المخاطَب والمرفقات المختارة)" : ""}</span>
         <textarea rows={12} value={body} onChange={(e) => setBody(e.target.value)} className={inputCls + " leading-7"} />
       </label>
       <MailFiles caseId={c.id} letterId={n.id} letterName={letterName} files={files} setFiles={setFiles} noJudgment />

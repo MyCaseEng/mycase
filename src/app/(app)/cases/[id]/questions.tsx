@@ -9,9 +9,9 @@ import Confirm2 from "@/components/confirm2";
 import { createLetters, updateLetter, markSent, setReply, deleteLetter, issueLetterRef, setSentFiles, type QRes } from "../q-actions";
 import { CORR_KINDS, corrLabel, isQuestions, needsReply, type CorrKind } from "@/lib/corr";
 import type { CaseSettings } from "./view";
-import { corrMailBody, qLetterVars, qMailBody, type OfficeInfo } from "@/lib/docs";
+import { attachmentLines, corrMailText, qLetterVars, type OfficeInfo } from "@/lib/docs";
 import { saveBlob, safeName, bufToB64, buildEml, DOCX_MIME } from "@/lib/docx";
-import { corrDueLine, corrForm, corrOpening } from "@/lib/forms";
+import { corrForm, corrOpening } from "@/lib/forms";
 import { makeForm } from "../form-loader";
 import { caseRef, srcOf } from "@/lib/format";
 import { logDoc, setLetterSendTo } from "../doc-actions";
@@ -317,13 +317,9 @@ function MailModal({ c, l, refText, office, onClose }: { c: Case; l: QLetter; re
   const mail = useOfficeMail();
   useAutoCc(mail, setCc);
   const label = corrLabel(l);
-  const mailBody = (lawyer: boolean) => {
-    const v = qLetterVars(c, { ...l, send_to: lawyer ? "lawyer" : "party" }, refText, office);
-    return isQuestions(l) ? qMailBody(c, l, refText, office, v.addr) : corrMailBody(c, l, label, refText, office, v.addr, corrDueLine(l));
-  };
-  const build = () => mailBody(toLawyer);
   const [subject, setSubject] = useState(`${label} في الدعوى رقم ${caseRef(c)}`);
-  const [body, setBody] = useState(build);
+  // the text follows the addressee and the chosen attachments until it is edited by hand
+  const [edited, setEdited] = useState<string | null>(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [, start] = useTransition();
@@ -336,6 +332,9 @@ function MailModal({ c, l, refText, office, onClose }: { c: Case; l: QLetter; re
   const letterName = `${label} ${normRole(p?.role)} ${c.case_no ?? ""} ${l.letter_date}`;
   // the Word letter made by the platform is attached until the signed PDF is added
   const [files, setFiles] = useState<MailFile[]>([{ key: "word", name: safeName(letterName) + ".docx", size: 0, on: true, make: () => attachment() }]);
+  const auto = corrMailText(c, l, label, office, qLetterVars(c, { ...l, send_to: toLawyer ? "lawyer" : "party" }, refText, office).addr, attachmentLines(files, isQuestions(l) ? "الأسئلة والاستفسارات" : label, refText));
+  const body = edited ?? auto;
+  const setBody = (v: string) => setEdited(v);
   const markDone = () =>
     start(async () => {
       await setLetterSendTo(c.id, l.id, toLawyer ? "lawyer" : "party");
@@ -361,7 +360,7 @@ function MailModal({ c, l, refText, office, onClose }: { c: Case; l: QLetter; re
       <p className="mb-3 text-sm text-muted">يُرسل الإيميل مباشرة من بريد المكتب المربوط، أو يُنزَّل ملف مسودة (.eml) يفتح في Outlook، وفي الحالتين مع المرفقات المختارة أدناه. بعدها يُعلَّم الخطاب «تم الإرسال».</p>
       {p?.lawyer && (
         <label className="mb-2 flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={toLawyer} onChange={(e) => { setToLawyer(e.target.checked); setBody(mailBody(e.target.checked)); }} /> مخاطبة المحامي ({p.lawyer}) بصفته وكيل الطرف
+          <input type="checkbox" checked={toLawyer} onChange={(e) => setToLawyer(e.target.checked)} /> مخاطبة المحامي ({p.lawyer}) بصفته وكيل الطرف
         </label>
       )}
       <div className="space-y-1 rounded-lg border border-line p-3 text-sm">
@@ -380,7 +379,7 @@ function MailModal({ c, l, refText, office, onClose }: { c: Case; l: QLetter; re
         <input value={subject} onChange={(e) => setSubject(e.target.value)} className={inputCls} />
       </label>
       <label className="mt-3 block text-sm">
-        <span className="text-muted">النص</span>
+        <span className="text-muted">النص {edited == null ? "(يتغيّر تلقائياً حسب المخاطَب والمرفقات المختارة)" : ""}</span>
         <textarea rows={12} value={body} onChange={(e) => setBody(e.target.value)} className={inputCls + " leading-7"} />
       </label>
       <MailFiles caseId={c.id} letterId={l.id} letterName={letterName} files={files} setFiles={setFiles} judgmentOn={isQuestions(l) || l.kind === "start" || l.kind === "docs_request"} />
