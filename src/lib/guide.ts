@@ -447,14 +447,14 @@ export const GUIDE: GuideTask[] = [
     shot: { path: "/login", clip: "main section > div", maxH: 640, marks: ['button:has-text("خبير") >> nth=0', 'button:has-text("محكّم") >> nth=0'] },
   },
   {
-    id: "arb-settings", stage: "arb-start", icon: "building", title: "تفعيل التحكيم وإعداداته", who: "صاحب المكتب", href: "/settings?tab=arb", open: "الإعدادات ‹ إعدادات التحكيم",
-    intro: "مكتب الخبرة يضيف التحكيم من «الإعدادات» ← «بيانات المكتب» ← «نشاط المكتب». ثم في «إعدادات التحكيم»:",
+    id: "arb-settings", stage: "arb-start", icon: "building", title: "تفعيل التحكيم وإعداداته", who: "صاحب المكتب", href: "/settings", open: "الإعدادات ‹ بيانات المكتب",
+    intro: "مكتب الخبرة يضيف التحكيم من «الإعدادات» ← «بيانات المكتب» ← «نشاط المكتب». وبعد الحفظ تظهر في الصفحة نفسها خانات المحكّم:",
     steps: [
-      "رقم القيد في جدول المحكّمين ومراكز التحكيم في «بيانات المكتب»، والصفة المهنية في إعدادات التحكيم. تُطبع في ترويسة نماذج التحكيم.",
-      "ما يبدأ به كل ملف جديد: المقر واللغة والقانون الواجب التطبيق والعملة، تُعدَّل في كل ملف حسب اتفاقه.",
+      "رقم قيد المحكّم، والصفة المهنية، ومراكز التحكيم المدرج فيها. يُطبع الاسم والصفة ورقم القيد في ترويسة نماذج التحكيم.",
+      "مقر التحكيم ولغته والقانون الواجب التطبيق والعملة والمهل لا تُضبط هنا: تختلف من ملف لآخر، فتُحدَّد في كل ملف عند قيده حسب اتفاق التحكيم.",
       "«نماذج المحكّم (قوالب Word)»: تعمل النماذج القياسية تلقائيًا، ويمكنك رفع قالب مكتبك لأي نموذج فيحل محل القياسي.",
     ],
-    shot: { path: "/settings?tab=arb", mode: "arbitration", clip: "form:has(h2:has-text(\"إعدادات التحكيم\"))", maxH: 760, marks: ["input[name=arb_profession]", "input[name=seat]"] },
+    shot: { path: "/settings", mode: "arbitration", clip: "form:has(input[name=arb_reg])", maxH: 900, marks: ["input[name=arb_reg]", "input[name=arb_profession]", "input[name=arb_centers]"] },
   },
   {
     id: "arb-new", stage: "arb-work", icon: "plus", title: "قيد طلب تحكيم وفحص التعارض", who: "المحكّم أو أمين السر", href: "/cases/new", open: "ملفات التحكيم ‹ طلب تحكيم جديد",

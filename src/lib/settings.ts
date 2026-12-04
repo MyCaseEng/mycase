@@ -8,7 +8,6 @@ export type OfficeSettings = {
   defaultReplyDays: number;
   mailCc: string[]; // addresses copied (CC) on every email sent from the platform
   // what a new arbitration starts with (the arbitration settings)
-  arbDefaults: { seat: string; language: string; law: string; currency: string; rules: string; replyDays: number };
 };
 
 // Office settings live in office_settings.data (jsonb); missing keys fall back to the office defaults.
@@ -22,6 +21,5 @@ export async function getSettings(officeId: string): Promise<OfficeSettings> {
     qTemplates: d.qTemplates && Object.keys(d.qTemplates).length ? d.qTemplates : QTPL_DEFAULT,
     defaultReplyDays: d.defaultReplyDays || 5,
     mailCc: Array.isArray(d.mailCc) ? d.mailCc : [],
-    arbDefaults: { seat: "الدوحة، دولة قطر", language: "العربية", law: "القانون القطري", currency: "ر.ق", rules: "", replyDays: 14, ...(d.arbDefaults ?? {}) },
   };
 }

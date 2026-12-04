@@ -4,7 +4,6 @@ import { normCaseNo } from "@/lib/format";
 import NewCase from "./new-case";
 import ArbNew from "./arb-new";
 import { nextArbNo } from "../arb-actions";
-import { getSettings } from "@/lib/settings";
 
 export default async function NewCasePage() {
   const ctx = await getCtx();
@@ -12,7 +11,7 @@ export default async function NewCasePage() {
     return (
       <div className="max-w-4xl space-y-5">
         <h1 className="text-2xl font-bold">قيد طلب تحكيم</h1>
-        <ArbNew suggested={await nextArbNo()} defaults={(await getSettings(ctx.officeId)).arbDefaults} />
+        <ArbNew suggested={await nextArbNo()} />
       </div>
     );
   const cases = await listCases(ctx.officeId);

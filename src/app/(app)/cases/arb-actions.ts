@@ -102,6 +102,7 @@ export async function createArb(_: Res, f: FormData): Promise<Res> {
     claim_amount: s(f, "claim_amount") ? Number(String(f.get("claim_amount")).replace(/[^\d.]/g, "")) : null,
     currency: s(f, "currency"),
     request_date: s(f, "request_date"),
+    award_term_days: Number(s(f, "award_term_days")) || null,
     conflict_checked_at: conflict ? todayStr() : null,
     conflict_note: s(f, "conflict_note"),
   };

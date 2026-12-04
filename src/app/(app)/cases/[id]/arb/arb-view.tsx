@@ -271,13 +271,25 @@ export function ArbFields({ a, type, setType, creating }: { a?: Partial<ArbCase>
         <span className="mt-1 block text-xs text-muted">منه تبدأ إجراءات التحكيم ما لم يتفق الأطراف على غير ذلك (المادة 21).</span>
       </Field>
       <Field label="مقر التحكيم">
-        <input name="seat" defaultValue={a?.seat ?? "الدوحة، دولة قطر"} className={inputCls} />
+        <input name="seat" defaultValue={a?.seat ?? ""} list="seats" placeholder="مثال: الدوحة، دولة قطر" className={inputCls} />
+        <datalist id="seats">
+          <option value="الدوحة، دولة قطر" />
+        </datalist>
+        <span className="mt-1 block text-xs text-muted">يُذكر في الحكم، ويُعدّ صادراً فيه (المادة 31(3)).</span>
       </Field>
       <Field label="لغة التحكيم">
-        <input name="language" defaultValue={a?.language ?? "العربية"} className={inputCls} />
+        <input name="language" defaultValue={a?.language ?? ""} list="langs" placeholder="العربية ما لم يتفق الأطراف على غيرها" className={inputCls} />
+        <datalist id="langs">
+          <option value="العربية" />
+          <option value="الإنجليزية" />
+          <option value="العربية والإنجليزية" />
+        </datalist>
       </Field>
       <Field label="القانون الواجب التطبيق على الموضوع">
-        <input name="law" defaultValue={a?.law ?? ""} placeholder="مثال: القانون القطري" className={inputCls} />
+        <input name="law" defaultValue={a?.law ?? ""} list="laws" placeholder="مثال: القانون القطري" className={inputCls} />
+        <datalist id="laws">
+          <option value="القانون القطري" />
+        </datalist>
       </Field>
       <Field label="موضوع النزاع" wide>
         <input name="subject" defaultValue={a?.subject ?? ""} placeholder="مثال: مستحقات عقد مقاولة من الباطن لأعمال الواجهات" className={inputCls} />
@@ -286,8 +298,19 @@ export function ArbFields({ a, type, setType, creating }: { a?: Partial<ArbCase>
         <input name="claim_amount" inputMode="decimal" dir="ltr" defaultValue={a?.claim_amount ?? ""} className={inputCls + " text-right"} />
       </Field>
       <Field label="العملة">
-        <input name="currency" defaultValue={a?.currency ?? "ر.ق"} className={inputCls} />
+        <input name="currency" defaultValue={a?.currency ?? ""} list="currencies" placeholder="مثال: ر.ق" className={inputCls} />
+        <datalist id="currencies">
+          {["ر.ق", "دولار أمريكي", "يورو", "ر.س", "د.إ"].map((x) => (
+            <option key={x} value={x} />
+          ))}
+        </datalist>
       </Field>
+      {creating && (
+        <Field label="مهلة إصدار الحكم المتفق عليها (أيام)">
+          <input name="award_term_days" type="number" min={1} placeholder="إن نصّ عليها الاتفاق أو قواعد المركز" className={inputCls} />
+          <span className="mt-1 block text-xs text-muted">من بدء الإجراءات. إن تُركت فارغة فالمهلة شهر من إقفال باب المرافعة (المادة 31(5)).</span>
+        </Field>
+      )}
       <Field label="مستند اتفاق التحكيم">
         <input name="agreement_ref" defaultValue={a?.agreement_ref ?? ""} placeholder="مثال: البند 20 من عقد المقاولة المؤرخ…" className={inputCls} />
       </Field>

@@ -14,7 +14,6 @@ import { SpecialtyIcon, specialtyOf } from "@/lib/specialties";
 import Link from "next/link";
 import TeamTab from "./team-tab";
 import MailTab from "./mail-tab";
-import ArbSettings from "./arb-settings";
 import { SETTINGS_TABS as TABS, groupsFor, tabLabel, settingsHref, type SettingsTab as Tab } from "@/lib/settings-tabs";
 
 async function saveOffice(_: unknown, form: FormData): Promise<{ ok: boolean; text: string }> {
@@ -36,7 +35,7 @@ async function saveOffice(_: unknown, form: FormData): Promise<{ ok: boolean; te
   if (form.has("arb_reg")) {
     const { error: e1 } = await supabase
       .from("offices")
-      .update({ arb_reg: String(form.get("arb_reg") || "").trim() || null, arb_centers: String(form.get("arb_centers") || "").trim() || null })
+      .update({ arb_reg: String(form.get("arb_reg") || "").trim() || null, arb_centers: String(form.get("arb_centers") || "").trim() || null, arb_profession: String(form.get("arb_profession") || "").trim() || null })
       .eq("id", ctx.officeId);
     if (e1) return { ok: false, text: /arb_/.test(e1.message) ? "يلزم تشغيل تحديث قاعدة البيانات 0032 أولاً." : "تعذّر الحفظ: " + e1.message };
   }
@@ -57,25 +56,6 @@ async function saveOffice(_: unknown, form: FormData): Promise<{ ok: boolean; te
   return { ok: true, text: "تم الحفظ" };
 }
 
-// the arbitration settings: the arbitrator's details (letterhead of the arbitration forms) and what a new file starts with
-async function saveArbSettings(_: unknown, form: FormData): Promise<{ ok: boolean; text: string }> {
-  "use server";
-  const ctx = await getCtx();
-  if (ctx.role !== "admin") return { ok: false, text: "للخبير فقط." };
-  const supabase = await createClient();
-  const t = (k: string) => String(form.get(k) || "").trim();
-  const { error } = await supabase.from("offices").update({ arb_profession: t("arb_profession") || null }).eq("id", ctx.officeId);
-  if (error) return { ok: false, text: /arb_/.test(error.message) ? "يلزم تشغيل تحديث قاعدة البيانات 0032 أولاً." : "تعذّر الحفظ: " + error.message };
-  const { data: cur } = await supabase.from("office_settings").select("data").eq("office_id", ctx.officeId).maybeSingle();
-  const arbDefaults = { seat: t("seat"), language: t("language"), law: t("law"), currency: t("currency"), rules: t("rules"), replyDays: Math.max(1, Number(t("replyDays") || 14)) };
-  const [{ error: e2 }] = await Promise.all([
-    supabase.from("office_settings").upsert({ office_id: ctx.officeId, data: { ...((cur?.data as object) ?? {}), arbDefaults }, updated_at: new Date().toISOString() }),
-    supabase.from("activity").insert({ office_id: ctx.officeId, action: "تعديل إعدادات التحكيم", detail: { side: "arbitration" } }),
-  ]);
-  if (e2) return { ok: false, text: "تعذّر الحفظ: " + e2.message };
-  revalidatePath("/", "layout");
-  return { ok: true, text: "تم الحفظ" };
-}
 
 async function saveWork(_: unknown, form: FormData): Promise<{ ok: boolean; text: string }> {
   "use server";
@@ -185,6 +165,18 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
               </div>
               {arb && (
                 <label className="block">
+                  <span className="text-sm font-medium">الصفة المهنية للمحكّم</span>
+                  <input name="arb_profession" defaultValue={(office as { arb_profession?: string } | null)?.arb_profession ?? ""} disabled={!isAdmin} list="professions" placeholder="مثل: مهندس مدني، محامٍ، محاسب قانوني" className={field} />
+                  <datalist id="professions">
+                    {["مهندس", "مهندس مدني", "مهندس معماري", "محامٍ", "محاسب قانوني", "خبير مالي", "مستشار قانوني"].map((x) => (
+                      <option key={x} value={x} />
+                    ))}
+                  </datalist>
+                  <span className="mt-1 block text-xs text-muted">المهنة فقط دون الاسم. تُطبع في ترويسة نماذج التحكيم بعد اسم المحكّم: «م. فلان — مهندس مدني — رقم القيد في جدول المحكّمين».</span>
+                </label>
+              )}
+              {arb && (
+                <label className="block">
                   <span className="text-sm font-medium">مراكز التحكيم المدرج فيها <span className="font-normal text-muted">(إن وُجدت)</span></span>
                   <input name="arb_centers" defaultValue={(office as { arb_centers?: string } | null)?.arb_centers ?? ""} disabled={!isAdmin} placeholder="مثل: مركز قطر الدولي للتوفيق والتحكيم، غرفة قطر" className={field} />
                   <span className="mt-1 block text-xs text-muted">مركز أو أكثر، يُفصل بينها بفاصلة. للتعريف بالمكتب، ولا تُطبع في النماذج.</span>
@@ -271,25 +263,6 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
           ))}
         </div>
         )}
-      </SaveForm>
-      )}
-      {tab === "arb" && (
-      <SaveForm action={saveArbSettings} canSave={isAdmin} className="space-y-5">
-        <div>
-          <h2 className="text-lg font-semibold">إعدادات التحكيم</h2>
-          <p className="text-sm text-muted">بيانات المحكّم التي تُطبع في النماذج، وما يبدأ به كل ملف تحكيم جديد.</p>
-        </div>
-        {!ctx.activities.includes("arbitration") && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">التحكيم غير مفعّل في مكتبك. فعّله من «بيانات المكتب» ← «نشاط المكتب».</p>}
-        <ArbSettings
-          v={{
-            profession: (office as { arb_profession?: string } | null)?.arb_profession ?? "",
-            reg: (office as { arb_reg?: string } | null)?.arb_reg ?? "",
-          }}
-          d={st.arbDefaults}
-          name={office?.expert_name ?? ctx.displayName}
-          disabled={!isAdmin}
-        />
-        {!isAdmin && <p className="text-sm text-muted">يعدّل هذه الإعدادات صاحب المكتب.</p>}
       </SaveForm>
       )}
       {tab === "templates" && (
