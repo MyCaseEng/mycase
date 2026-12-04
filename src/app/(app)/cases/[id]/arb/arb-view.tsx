@@ -18,6 +18,7 @@ import ArchivePanel from "../archive";
 import { SideCard, PartyModal, TeamPanel, NotesPanel } from "../view";
 import { SourceFileLink } from "../update-pdf";
 import EventMail from "../event-mail";
+import PlaceFields from "../place-fields";
 import { saveEvent, deleteEvent, trashCase, type Res as CaseRes } from "../../actions";
 import { saveArb, saveArbForm, saveItem, conflictCheck, type Res } from "../../arb-actions";
 import Register, { QuickButton, btn, chip, panel, type RegisterCfg } from "./register";
@@ -594,9 +595,9 @@ function EventsPanel({ c, a, office, items, refCats, canWrite, doc, notifyAll }:
               </span>
               <span className="min-w-32 flex-1 text-muted">
                 {e.place}
-                {e.map_url && (
-                  <a href={e.map_url} target="_blank" rel="noopener noreferrer" className="ms-2 whitespace-nowrap text-xs text-brand hover:underline">
-                    📍 {/zoom|teams|meet\.google/i.test(e.map_url) ? "رابط الاجتماع" : "الموقع على الخريطة"}
+                {(e.map_url || (/^مقر (المكتب|مكتب)/.test(e.place ?? "") && office.mapUrl)) && (
+                  <a href={e.map_url || office.mapUrl} target="_blank" rel="noopener noreferrer" className="ms-2 whitespace-nowrap text-xs text-brand hover:underline">
+                    📍 {/zoom|teams|meet\.google/i.test(e.map_url ?? "") ? "رابط الاجتماع" : "الموقع على الخريطة"}
                   </a>
                 )}
               </span>
@@ -623,13 +624,13 @@ function EventsPanel({ c, a, office, items, refCats, canWrite, doc, notifyAll }:
           );
         })}
       </ul>
-      {edit && <EventModal c={c} e={edit === "new" ? null : edit} onClose={() => setEdit(null)} />}
+      {edit && <EventModal c={c} e={edit === "new" ? null : edit} office={office} onClose={() => setEdit(null)} />}
       {mail && <EventMail c={c} e={mail} office={office} arb={{ sign }} onClose={() => setMail(null)} />}
     </section>
   );
 }
 
-function EventModal({ c, e, onClose }: { c: Case; e: Ev | null; onClose: () => void }) {
+function EventModal({ c, e, office, onClose }: { c: Case; e: Ev | null; office: OfficeInfo; onClose: () => void }) {
   const [res, setRes] = useState<CaseRes>(null);
   const [pending, start] = useTransition();
   return (
@@ -666,15 +667,7 @@ function EventModal({ c, e, onClose }: { c: Case; e: Ev | null; onClose: () => v
             <option value="2">{sideLabel(c, 2)} فقط</option>
           </select>
         </Field>
-        <Field label="المكان (اكتبه، أو اختر «مقر المكتب»)" wide>
-          <input name="place" list="arb-places" defaultValue={e?.place ?? ""} placeholder="مثل: موقع المشروع - لوسيل" className={inputCls} />
-          <datalist id="arb-places">
-            <option value={ARB_OFFICE_PLACE} />
-          </datalist>
-        </Field>
-        <Field label="رابط الموقع الجغرافي (اختياري): الصق رابط خرائط Google، أو رابط Zoom أو Teams للجلسة عن بُعد" wide>
-          <input name="map_url" dir="ltr" defaultValue={e?.map_url ?? ""} placeholder="https://maps.app.goo.gl/…" className={inputCls} />
-        </Field>
+        <PlaceFields officePlace={ARB_OFFICE_PLACE} place={e?.place ?? null} mapUrl={e?.map_url ?? null} office={office} />
         <Field label="الغرض / ملاحظة" wide>
           <input name="note" defaultValue={e?.note ?? ""} placeholder="مثال: سماع الشهود ومرافعة الطرفين" className={inputCls} />
         </Field>

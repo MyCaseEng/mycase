@@ -234,7 +234,7 @@ export function caseDocs(c: Case, letters: QLetter[], refs: Ref[]): DocItem[] {
 
 /* ---------------- template variables for each document ---------------- */
 // the office as printed on documents (letterhead, signature, currency)
-export type OfficeInfo = { expertName: string; address: string; name?: string; country?: string; specialty?: string; reg?: string; phone?: string; email?: string; arbReg?: string; profession?: string; activities?: string[] };
+export type OfficeInfo = { expertName: string; address: string; mapUrl?: string; name?: string; country?: string; specialty?: string; reg?: string; phone?: string; email?: string; arbReg?: string; profession?: string; activities?: string[] };
 
 export function qLetterVars(c: Case, l: QLetter, ref: string, office: OfficeInfo) {
   const p = c.parties.find((x) => x.id === l.party_id);
@@ -310,10 +310,12 @@ export const fillTpl = (t: string, v: Record<string, string>) =>
 const isUrl = (s: string) => /^https?:\/\//i.test(s.trim());
 export function evMailVars(c: Case, e: Ev, office: OfficeInfo, addressees: Party[], toLawyer: (p: Party) => boolean) {
   const raw = (e.place ?? "").trim();
-  const link = (e.map_url ?? "").trim() || (isUrl(raw) ? raw : "");
+  const atOffice = raw === OFFICE_PLACE || raw === ARB_OFFICE_PLACE;
+  // at the office: its own map link from the settings
+  const link = (e.map_url ?? "").trim() || (isUrl(raw) ? raw : "") || (atOffice ? (office.mapUrl ?? "").trim() : "");
   const place = isUrl(raw) ? "" : raw;
   const online = /zoom|teams|meet\.google|أونلاين|عن بعد|عن بُعد/i.test(place + " " + link);
-  const where = place === OFFICE_PLACE || place === ARB_OFFICE_PLACE
+  const where = atOffice
     ? office.address ? `مقر مكتبنا الكائن في ${office.address}` : "مقر مكتبنا"
     : place
       ? place

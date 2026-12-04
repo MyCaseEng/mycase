@@ -6,6 +6,7 @@ import type { Ref } from "@/lib/refs";
 import QuestionsPanel from "./questions";
 import ArchivePanel from "./archive";
 import EventMail from "./event-mail";
+import PlaceFields from "./place-fields";
 import DocsPanel from "./docs";
 import MoneyPanel from "./money";
 import BundlePanel from "./bundle";
@@ -394,9 +395,9 @@ function EventsPanel({ c, canWrite, office }: { c: Case; canWrite: boolean; offi
                   <td className="py-2" dir="ltr">{e.time?.slice(0, 5) ?? "—"}</td>
                   <td className="py-2">
                     {e.place ?? (e.map_url ? "" : "—")}
-                    {e.map_url && (
-                      <a href={e.map_url} target="_blank" rel="noopener noreferrer" className="ms-2 whitespace-nowrap text-xs text-brand hover:underline">
-                        📍 {/zoom|teams|meet\.google/i.test(e.map_url) ? "رابط الاجتماع" : "الموقع على الخريطة"}
+                    {(e.map_url || (/^مقر (المكتب|مكتب)/.test(e.place ?? "") && office.mapUrl)) && (
+                      <a href={e.map_url || office.mapUrl} target="_blank" rel="noopener noreferrer" className="ms-2 whitespace-nowrap text-xs text-brand hover:underline">
+                        📍 {/zoom|teams|meet\.google/i.test(e.map_url ?? "") ? "رابط الاجتماع" : "الموقع على الخريطة"}
                       </a>
                     )}
                   </td>
@@ -417,7 +418,7 @@ function EventsPanel({ c, canWrite, office }: { c: Case; canWrite: boolean; offi
           </table>
         </div>
       )}
-      {open && <EventModal c={c} e={open === "new" ? null : open} onClose={() => setOpen(null)} />}
+      {open && <EventModal c={c} e={open === "new" ? null : open} office={office} onClose={() => setOpen(null)} />}
       {mail && <EventMail c={c} e={mail} office={office} onClose={() => setMail(null)} />}
     </section>
   );
@@ -429,7 +430,7 @@ function inviteLabel(c: Case, s: 1 | 2) {
   return ps.length ? `${sideLabel(c, s)}: ${ps.map((p) => p.name).join("، ")}` : sideLabel(c, s);
 }
 
-function EventModal({ c, e, onClose }: { c: Case; e: Ev | null; onClose: () => void }) {
+function EventModal({ c, e, office, onClose }: { c: Case; e: Ev | null; office: OfficeInfo; onClose: () => void }) {
   const caseId = c.id;
   const [, start] = useTransition();
   const [res, action, pending] = useActionState<Res, FormData>(async (s, f) => {
@@ -459,15 +460,7 @@ function EventModal({ c, e, onClose }: { c: Case; e: Ev | null; onClose: () => v
         <Field label="الوقت">
           <input type="time" name="time" defaultValue={e?.time?.slice(0, 5) ?? ""} className={inputCls} />
         </Field>
-        <Field label="المكان (اكتبه، أو اختر «مقر مكتب الخبير»)" wide>
-          <input name="place" list="ev-places" defaultValue={e?.place ?? ""} placeholder="مثل: موقع المشروع - لوسيل" className={inputCls} />
-          <datalist id="ev-places">
-            <option value={OFFICE_PLACE} />
-          </datalist>
-        </Field>
-        <Field label="رابط الموقع الجغرافي (اختياري): الصق رابط خرائط Google، أو رابط Zoom للاجتماع عن بُعد" wide>
-          <input name="map_url" dir="ltr" defaultValue={e?.map_url ?? ""} placeholder="https://maps.app.goo.gl/…" className={inputCls} />
-        </Field>
+        <PlaceFields officePlace={OFFICE_PLACE} place={e?.place ?? null} mapUrl={e?.map_url ?? null} office={office} />
         <Field label="ملاحظة" wide>
           <input name="note" defaultValue={e?.note ?? ""} className={inputCls} />
         </Field>

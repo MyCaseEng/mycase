@@ -51,6 +51,13 @@ async function saveOffice(_: unknown, form: FormData): Promise<{ ok: boolean; te
     if (e2) return { ok: false, text: /activities|arb_/.test(e2.message) ? "يلزم تشغيل تحديث قاعدة البيانات 0032 أولاً لتفعيل التحكيم." : "تعذّر الحفظ: " + e2.message };
     if (removed.length || acts.length !== ctx.activities.length) await supabase.from("activity").insert({ office_id: ctx.officeId, action: "تعديل نشاط المكتب", detail: { name: acts.map((a) => (a === "arbitration" ? "تحكيم" : "خبرة")).join(" و"), side: ctx.mode } });
   }
+  // the office's map link (update 0034)
+  if (form.has("map_url")) {
+    const m = String(form.get("map_url") || "").trim();
+    if (m && !/^https?:\/\//i.test(m)) return { ok: false, text: "رابط الموقع الجغرافي يجب أن يبدأ بـ https://" };
+    const { error: e3 } = await supabase.from("offices").update({ map_url: m || null }).eq("id", ctx.officeId);
+    if (e3) return { ok: false, text: /map_url/.test(e3.message) ? "حُفظت البيانات، لكن رابط الموقع يحتاج تشغيل تحديث قاعدة البيانات 0034 أولاً." : "تعذّر الحفظ: " + e3.message };
+  }
   revalidatePath("/", "layout"); // the office name is in the letterhead of every page
   return { ok: true, text: "تم الحفظ" };
 }
@@ -174,6 +181,11 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
                 <span className="text-sm font-medium">عنوان المكتب</span>
                 <input name="address" defaultValue={office?.address ?? ""} disabled={!isAdmin} className={field} />
                 <span className="mt-1 block text-xs text-muted">يُطبع في الترويسة، وفي المحاضر إذا كان الموعد في مقر المكتب.</span>
+              </label>
+              <label className="block">
+                <span className="text-sm font-medium">الموقع الجغرافي للمكتب</span>
+                <input name="map_url" dir="ltr" defaultValue={(office as { map_url?: string } | null)?.map_url ?? ""} disabled={!isAdmin} placeholder="https://maps.app.goo.gl/…" className={field + " text-right"} />
+                <span className="mt-1 block text-xs text-muted">رابط خرائط Google. يُضاف تلقائياً إلى إيميل كل اجتماع أو جلسة أو معاينة في مقر المكتب.</span>
               </label>
               <div className="grid gap-4 sm:grid-cols-2">
                 {/* chosen once when the office is created: shown here, not edited */}

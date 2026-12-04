@@ -242,6 +242,7 @@ export async function getOfficeInfo(officeId: string) {
     name: v("name"),
     expertName,
     address: v("address"),
+    mapUrl: v("map_url"), // update 0034
     country: v("country") || "QA",
     specialty: v("specialty") || "eng",
     reg: v("expert_reg"),
