@@ -7,7 +7,7 @@ import type { Ref } from "@/lib/refs";
 import { ARB_OFFICE_PLACE, sideLabel, type OfficeInfo } from "@/lib/docs";
 import { arbSignRole } from "@/lib/arb-forms";
 import {
-  APPOINTED_BY, ARB_CATS, ARB_EVENT_TYPES, AWARD_KIND, MEMBER_ROLE, MY_ROLE, NOTICE_METHOD, POST_KIND, SIDE,
+  APPOINTED_BY, ARB_CATS, ARB_EVENT_TYPES, AWARD_KIND, MEMBER_ROLE, MY_ROLE, POST_KIND, SIDE,
   addDays, annulmentEnd, arbAlerts, awardChecks, awardDeadline, checkOk, coversAll, currentStage, findConflicts, hearingsOf, itemsOf, noticeFor,
   openSuspension, pendingChallenge, secretaryTasks, stages, type ArbAlert, type ArbCase, type ArbItem, type ConflictHit,
 } from "@/lib/arb";
@@ -18,6 +18,7 @@ import ArchivePanel from "../archive";
 import { SideCard, PartyModal, TeamPanel, NotesPanel } from "../view";
 import { SourceFileLink } from "../update-pdf";
 import EventMail from "../event-mail";
+import ArbCorrPanel from "./arb-corr";
 import PlaceFields from "../place-fields";
 import { saveEvent, deleteEvent, trashCase, type Res as CaseRes } from "../../actions";
 import { saveArb, saveArbForm, saveItem, conflictCheck, type Res } from "../../arb-actions";
@@ -62,7 +63,7 @@ export default function ArbView(p: P) {
       <Register cfg={stepsCfg(a)} items={items} caseId={c.id} canWrite={canWrite} />
       <Register cfg={subsCfg(c.id)} items={items} caseId={c.id} canWrite={canWrite} />
       <Register cfg={ordersCfg(items, doc, notifyAll)} items={items} caseId={c.id} canWrite={canWrite} />
-      <Register cfg={noticesCfg(c, items)} items={items} caseId={c.id} canWrite={canWrite} />
+      <ArbCorrPanel c={c} a={a} items={items} office={p.office} canWrite={canWrite} />
       <Register cfg={expertsCfg(c.id, doc)} items={items} caseId={c.id} canWrite={canWrite} />
       <Register cfg={advancesCfg(a, doc)} items={items} caseId={c.id} canWrite={canWrite} />
       <ArbDocs c={c} a={a} items={items} refs={refs} prefix={p.prefix} office={p.office} canWrite={canWrite} req={docReq} setReq={setDocReq} />
@@ -625,7 +626,16 @@ function EventsPanel({ c, a, office, items, refCats, canWrite, doc, notifyAll }:
         })}
       </ul>
       {edit && <EventModal c={c} e={edit === "new" ? null : edit} office={office} onClose={() => setEdit(null)} />}
-      {mail && <EventMail c={c} e={mail} office={office} arb={{ sign }} onClose={() => setMail(null)} />}
+      {mail && (
+        <EventMail
+          c={c}
+          e={mail}
+          office={office}
+          arb={{ sign }}
+          record={() => saveItem(c.id, { kind: "notice", title: `${mail.type} ${fmtD(mail.date)}`, party: mail.invited === "1" ? "claimant" : mail.invited === "2" ? "respondent" : "both", d1: todayStr(), data: { about: `ev:${mail.id}`, method: "البريد الإلكتروني", ctype: "event" } })}
+          onClose={() => setMail(null)}
+        />
+      )}
     </section>
   );
 }
@@ -787,48 +797,6 @@ function ordersCfg(items: ArbItem[], doc: (k: string, p?: DocRequest["preset"]) 
           النموذج
         </button>
       </>
-    ),
-  };
-}
-
-function noticesCfg(c: Case, items: ArbItem[]): RegisterCfg {
-  const about: [string, string][] = [
-    ["", "إخطار عام"],
-    ["constitution", "تشكيل هيئة التحكيم"],
-    ...hearingsOf(c).map((e) => [`ev:${e.id}`, `${e.type} ${fmtD(e.date)}`] as [string, string]),
-    ...itemsOf(items, "order").map((o) => [`order:${o.id}`, `الأمر الإجرائي رقم ${o.data.no ?? ""}`] as [string, string]),
-    ["close", "إقفال باب المرافعة"],
-    ["award", "حكم التحكيم"],
-  ];
-  const aboutLabel = (k: unknown) => about.find((x) => x[0] === k)?.[1] ?? "";
-  return {
-    kind: "notice",
-    title: "سجل الإخطارات",
-    anchor: "notices",
-    law: "المادتان 4 و33(2)(ب)",
-    intro: "من أسباب بطلان الحكم ألا يُخطر طرفٌ إخطاراً صحيحاً بتعيين محكّم أو بإجراءات التحكيم. سجّل كل إخطار: لمن، ومتى، وبأي وسيلة. البريد الإلكتروني يُعدّ مستلَماً يوم إرساله ما لم ترد رسالة خطأ، وما يُرسل بعد السادسة مساءً يُحسب في اليوم التالي (المادة 4).",
-    addLabel: "إخطار",
-    empty: "لم يُسجَّل أي إخطار بعد.",
-    fields: [
-      { k: "data.about", label: "موضوع الإخطار", type: "select", options: about },
-      { k: "title", label: "البيان", hint: "مثال: دعوة للجلسة الأولى، إرسال مذكرة الدفاع" },
-      { k: "party", label: "إلى", type: "select", options: [["both", "كل الأطراف"], ["claimant", "المحتكم"], ["respondent", "المحتكم ضده"]] },
-      { k: "d1", label: "تاريخ الإرسال", type: "date", req: true },
-      { k: "data.time", label: "الساعة (إن أُرسل بعد السادسة مساءً)" },
-      { k: "data.method", label: "الوسيلة", type: "select", options: NOTICE_METHOD.map((m) => [m, m] as [string, string]) },
-      { k: "data.proof", label: "دليل الاستلام", hint: "مثال: رد آلي بالاستلام، توقيع المستلم، رقم الشحنة" },
-    ],
-    defaults: { party: "both", d1: todayStr(), data: { method: "البريد الإلكتروني" } } as Partial<ArbItem>,
-    sort: (x, y) => (y.d1 ?? "").localeCompare(x.d1 ?? ""),
-    row: (n) => (
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="w-24 tabular-nums">{d(n.d1)}</span>
-        <b className="font-medium">{n.title || aboutLabel(n.data.about) || "إخطار"}</b>
-        <span className="text-xs text-muted">
-          إلى {n.party === "both" ? "كل الأطراف" : SIDE[n.party ?? ""] ?? "—"} · {String(n.data.method ?? "")}
-          {n.data.proof ? " · " + String(n.data.proof) : ""}
-        </span>
-      </div>
     ),
   };
 }

@@ -7,6 +7,7 @@ import { getSettings } from "@/lib/settings";
 import { caseAlerts, LEVEL_ORDER } from "@/lib/alerts";
 import { createClient } from "@/lib/supabase/server";
 import CaseView from "./view";
+import { isQuestions, needsReply } from "@/lib/corr";
 
 export default async function CasePage({ params }: PageProps<"/cases/[id]">) {
   const { id } = await params;
@@ -45,14 +46,16 @@ export default async function CasePage({ params }: PageProps<"/cases/[id]">) {
   }
   const supabase = await createClient();
   const { data: snoozes } = await supabase.from("alert_snoozes").select("case_id, alert_key, until").eq("case_id", id);
-  const alerts = caseAlerts(c, letters, snoozes ?? []).sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level]);
+  // the alerts follow the letters that wait for a reply; the procedures, report and bundle read the questions letters
+  const alerts = caseAlerts(c, letters.filter(needsReply), snoozes ?? []).sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level]);
   return (
     <CaseView
       officeId={ctx.officeId}
       c={c}
       members={members}
       notes={notes}
-      letters={letters}
+      letters={letters.filter(isQuestions)}
+      corr={letters}
       alerts={alerts}
       office={office}
       procRows={procRows}

@@ -39,7 +39,7 @@ export async function allBytes(files: MailFile[]): Promise<MailAtt[]> {
   );
 }
 
-export default function MailFiles({ caseId, letterId, letterName, files, setFiles }: { caseId: string; letterId?: string; letterName?: string; files: MailFile[]; setFiles: (f: (v: MailFile[]) => MailFile[]) => void }) {
+export default function MailFiles({ caseId, letterId, letterName, files, setFiles, judgmentOn = true, noJudgment = false }: { caseId: string; letterId?: string; letterName?: string; files: MailFile[]; setFiles: (f: (v: MailFile[]) => MailFile[]) => void; judgmentOn?: boolean; noJudgment?: boolean }) {
   const [folder, setFolder] = useState("");
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
@@ -50,8 +50,8 @@ export default function MailFiles({ caseId, letterId, letterName, files, setFile
   useEffect(() => {
     caseFiles(caseId).then((r) => {
       setFolder(r.folder);
-      setHasJudgment(!!r.judgment);
-      if (r.judgment) add({ key: "judgment", path: r.judgment.path, name: r.judgment.name, size: r.judgment.size, on: true });
+      setHasJudgment(noJudgment ? null : !!r.judgment);
+      if (r.judgment && !noJudgment) add({ key: "judgment", path: r.judgment.path, name: r.judgment.name, size: r.judgment.size, on: judgmentOn });
       const s = letterId ? r.signed.find((x: StoredFile) => x.path.endsWith(`/${letterId}.pdf`)) : undefined;
       if (s) {
         add({ key: signedKey, path: s.path, name: (letterName ?? "الكتاب") + " (موقّع).pdf", size: s.size, on: true });

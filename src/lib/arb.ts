@@ -180,7 +180,9 @@ export function stages(c: Case, a: ArbCase, items: ArbItem[], refCats: string[])
 export const currentStage = (st: Stage[]) => st.find((s) => !s.done) ?? st[st.length - 1];
 
 /* ---------------- notices coverage (the heart of «each party was duly notified», Art. 33(2)(b)) ---------------- */
-export const noticeFor = (items: ArbItem[], ref: string) => itemsOf(items, "notice").filter((n) => n.data.about === ref);
+// a correspondence prepared but not yet sent (data.sent === false) does not count as a notice
+export const sentNotices = (items: ArbItem[]) => itemsOf(items, "notice").filter((n) => n.data.sent !== false);
+export const noticeFor = (items: ArbItem[], ref: string) => sentNotices(items).filter((n) => n.data.about === ref);
 // a notice reached every party when it went to «all», or when each side has its own notice
 export const coversAll = (ns: ArbItem[]) => ns.some((n) => n.party === "both") || (ns.some((n) => n.party === "claimant") && ns.some((n) => n.party === "respondent"));
 
@@ -199,6 +201,10 @@ export function arbAlerts(c: Case, a: ArbCase | null | undefined, items: ArbItem
   if (!a.disclosure_at) add("disclose", "red", "الإفصاح", "لم يُرسَل الإفصاح المكتوب عن الاستقلال والحياد (المادة 11(3))", "accept");
   if (!a.request_date) add("request", "amber", "بدء الإجراءات", "سجّل تاريخ تسلّم المحتكم ضده طلب التحكيم، فمنه تبدأ الإجراءات (المادة 21)", "data");
   if (!a.agreement_text) add("agreement", "amber", "اتفاق التحكيم", "احفظ نص اتفاق التحكيم: يُرفق بالحكم (المادة 31(3)) ويُطلب عند التنفيذ (المادة 34(2))", "data");
+  // «المراسلات الإجرائية»: a letter that waits for a reply, sent, whose period ran out
+  itemsOf(items, "notice")
+    .filter((n) => n.data.needs_reply && n.data.sent !== false && !n.done_at && n.d2 && n.d2 < t)
+    .forEach((n) => add(`corr|${n.id}`, "red", "رد متأخر", `«${n.title || "مراسلة"}»: انتهت مهلة الرد ${fmtD(n.d2)}${n.data.reply === "partial" ? " (رد جزئياً)" : ""}`, "notices"));
 
   // the tribunal
   const members = itemsOf(items, "member");
@@ -311,7 +317,7 @@ export const checkOk = (k: Check, a: ArbCase) => (k.auto === false ? false : !!a
 /* ---------------- the secretary's tasks, by stage ---------------- */
 export type Task = { key: string; stage: string; label: string; auto?: boolean };
 export function secretaryTasks(c: Case, a: ArbCase, items: ArbItem[], refCats: string[]): Task[] {
-  const ns = itemsOf(items, "notice");
+  const ns = sentNotices(items);
   const evs = hearingsOf(c);
   const prelim = evs.find((e) => e.type === "اجتماع تمهيدي");
   const orders = itemsOf(items, "order");

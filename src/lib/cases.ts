@@ -156,6 +156,13 @@ export type QLetter = {
   reply_date: string | null;
   reply_note: string | null;
   send_to?: "party" | "lawyer";
+  // «المراسلات الإجرائية» (update 0035): the kind of letter; letters made before it are questions letters
+  kind?: import("@/lib/corr").CorrKind;
+  title?: string | null;
+  needs_reply?: boolean;
+  body?: string | null;
+  event_id?: string | null;
+  sent_files?: string[];
 };
 export async function listLetters(caseId: string) {
   const supabase = await createClient();
@@ -179,7 +186,8 @@ export async function loadBoard(officeId: string, kind?: "expertise" | "arbitrat
     supabase.from("question_letters").select("*").eq("office_id", officeId).then((r) => (r.data ?? []) as (QLetter & { case_id: string })[]),
     supabase.from("alert_snoozes").select("case_id, alert_key, until").eq("office_id", officeId).then((r) => (r.data ?? []) as { case_id: string; alert_key: string; until: string }[]),
   ]);
-  const lettersOf = (id: string) => letters.filter((l) => l.case_id === id);
+  // only the letters that wait for a reply make alerts (update 0035: appointment emails and «for information» letters don't)
+  const lettersOf = (id: string) => letters.filter((l) => l.case_id === id && l.needs_reply !== false);
   return { cases, lettersOf, snoozes };
 }
 

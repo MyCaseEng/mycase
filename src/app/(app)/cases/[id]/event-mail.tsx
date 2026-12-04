@@ -8,11 +8,13 @@ import { buildEml, safeName, saveBlob } from "@/lib/docx";
 import { normRole } from "@/lib/format";
 import { Modal, inputCls } from "@/components/ui";
 import SendNow, { useAutoCc, useOfficeMail } from "../../send-now";
+import { logEventMail } from "../q-actions";
 
 type Rc = { key: string; email: string; label: string; party: Party; lawyer: boolean };
 
 // arb: an arbitration file — the tribunal's wording, signed with the arbitrator's name and role in the tribunal
-export default function EventMail({ c, e, office, onClose, arb }: { c: Case; e: Ev; office: OfficeInfo; onClose: () => void; arb?: { sign: string } }) {
+// record: how the sent email is kept in the file's register (expertise: «المراسلات الإجرائية»; arbitration: its own register)
+export default function EventMail({ c, e, office, onClose, arb, record }: { c: Case; e: Ev; office: OfficeInfo; onClose: () => void; arb?: { sign: string }; record?: (to: string) => Promise<unknown> }) {
   const invited = invitedOf(c, e);
   const rc: Rc[] = useMemo(
     () =>
@@ -43,12 +45,14 @@ export default function EventMail({ c, e, office, onClose, arb }: { c: Case; e: 
   const subj = edited ? subject : auto.subject;
   const text = edited ? body : auto.body;
 
+  const keep = () => (record ?? ((to: string) => logEventMail(c.id, e.id, `${e.type} ${e.date.replace(/-/g, ".")}`, to, [])))(addressees.map((p) => p.name).join("، ") || toList().join("، "));
   const toList = () => [...new Set([...chosen.map((r) => r.email), ...extra.split(/[,;،\s]+/).map((x) => x.trim()).filter(Boolean)])];
   function download() {
     const to = toList();
     if (!to.length) return setErr("اختر مرسلاً إليه واحداً على الأقل، أو اكتب بريداً إضافياً.");
     const eml = buildEml(to, cc.trim(), subj, text);
     saveBlob(safeName(`${e.type} ${c.case_no ?? ""} ${e.date}`) + ".eml", new Blob([eml], { type: "message/rfc822" }));
+    void keep();
     onClose();
   }
   async function copy(t: string, ok: string) {
@@ -90,7 +94,7 @@ export default function EventMail({ c, e, office, onClose, arb }: { c: Case; e: 
           mail={mail}
           caseId={c.id}
           prepare={async () => (toList().length ? { to: toList(), cc: cc.trim(), subject: subj, body: text, what: `${e.type} ${e.date.replace(/-/g, ".")}` } : "اختر مرسلاً إليه واحداً على الأقل، أو اكتب بريداً إضافياً.")}
-          onSent={onClose}
+          onSent={() => { void keep(); onClose(); }}
         />
         <button onClick={download} className="rounded-lg bg-ink px-5 py-2 font-semibold text-white hover:bg-ink-hover">
           تنزيل مسودة Outlook

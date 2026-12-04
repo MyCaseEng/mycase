@@ -6,11 +6,12 @@ import { refText as refLabel, showRef } from "@/lib/refs";
 import { fmtD, dayDiff, days, todayStr, normRole } from "@/lib/format";
 import { Field, Modal, Msg, inputCls } from "@/components/ui";
 import Confirm2 from "@/components/confirm2";
-import { createLetters, updateLetter, markSent, setReply, deleteLetter, issueLetterRef, type QRes } from "../q-actions";
+import { createLetters, updateLetter, markSent, setReply, deleteLetter, issueLetterRef, setSentFiles, type QRes } from "../q-actions";
+import { CORR_KINDS, corrLabel, isQuestions, needsReply, type CorrKind } from "@/lib/corr";
 import type { CaseSettings } from "./view";
-import { qLetterVars, qMailBody, type OfficeInfo } from "@/lib/docs";
+import { corrMailBody, qLetterVars, qMailBody, type OfficeInfo } from "@/lib/docs";
 import { saveBlob, safeName, bufToB64, buildEml, DOCX_MIME } from "@/lib/docx";
-import { questionsForm } from "@/lib/forms";
+import { corrDueLine, corrForm, corrOpening } from "@/lib/forms";
 import { makeForm } from "../form-loader";
 import { caseRef, srcOf } from "@/lib/format";
 import { logDoc, setLetterSendTo } from "../doc-actions";
@@ -19,7 +20,8 @@ import MailFiles, { allBytes, forSending, type MailFile } from "./mail-files";
 
 const panel = "rounded-2xl border border-line bg-white p-5";
 
-// Expert questions to the parties: one letter per party, a reply period, and three status buttons.
+// «المراسلات الإجرائية»: every letter to the parties (questions, start, documents, clarifications, minutes, other,
+// and the appointment emails), one per party, with its status: sent, and — when a reply is expected — partial or full reply.
 export default function QuestionsPanel({ c, letters, refs, settings, office, canWrite, openSetup, onSetupClose }: { c: Case; letters: QLetter[]; refs: Ref[]; settings: CaseSettings; office: OfficeInfo; canWrite: boolean; openSetup?: boolean; onSetupClose?: () => void }) {
   const [setupState, setSetup] = useState(false);
   const setup = setupState || !!openSetup;
@@ -31,15 +33,16 @@ export default function QuestionsPanel({ c, letters, refs, settings, office, can
   return (
     <section id="questions" className={`${panel} scroll-mt-4`}>
       <div className="mb-3 flex items-center gap-3">
-        <h2 className="flex-1 font-semibold">أسئلة واستفسارات الخبير وردود الأطراف</h2>
+        <h2 className="flex-1 font-semibold">المراسلات الإجرائية</h2>
         {canWrite && (
           <button onClick={() => setSetup(true)} className="rounded-lg border border-line px-3 py-1.5 text-sm hover:bg-background">
-            + إعداد خطابات الأسئلة
+            + مراسلة جديدة
           </button>
         )}
       </div>
+      <p className="mb-3 text-xs text-muted">كل ما يُرسل إلى الأطراف وحالته: الأسئلة، والإخطارات، وطلب المستندات أو التوضيحات، والمحاضر، وإيميلات المواعيد.</p>
       {!letters.length ? (
-        <p className="text-sm text-muted">لم تُرسل أسئلة للأطراف بعد.</p>
+        <p className="text-sm text-muted">لم تُرسل مراسلات إلى الأطراف بعد.</p>
       ) : (
         <div className="space-y-2">
           {letters.map((l) => (
@@ -56,7 +59,7 @@ export default function QuestionsPanel({ c, letters, refs, settings, office, can
 
 async function buildQDoc(c: Case, l: QLetter, refText: string, office: OfficeInfo) {
   const v = qLetterVars(c, l, refText, office);
-  return { blob: await makeForm(questionsForm(c, l, office, refText), srcOf(c) || null, office.country), addr: v.addr };
+  return { blob: await makeForm(corrForm(c, l, office, refText), srcOf(c) || null, office.country), addr: v.addr };
 }
 
 function LetterRow({ c, l, partyName, partyRole, refText, canWrite, onEdit, onMail, office }: { c: Case; l: QLetter; partyName: string; partyRole: string; refText: string; canWrite: boolean; onEdit: () => void; onMail: () => void; office: OfficeInfo }) {
@@ -66,16 +69,20 @@ function LetterRow({ c, l, partyName, partyRole, refText, canWrite, onEdit, onMa
     setWerr("");
     try {
       const { blob } = await buildQDoc(c, l, refText, office);
-      saveBlob(safeName(`أسئلة الخبير ${partyRole} ${c.case_no ?? ""} ${l.letter_date}`) + ".docx", blob);
-      await logDoc(c.id, "أنشأ خطاب أسئلة الخبير (Word)", (refText ? refText + " · " : "") + partyName);
+      saveBlob(safeName(`${corrLabel(l)} ${partyRole} ${c.case_no ?? ""} ${l.letter_date}`) + ".docx", blob);
+      await logDoc(c.id, `أنشأ ${corrLabel(l)} (Word)`, (refText ? refText + " · " : "") + partyName);
     } catch (e) {
       setWerr((e as Error).message);
     }
   };
-  const open = !l.reply_date || l.reply_type === "partial";
-  const left = l.due ? dayDiff(l.due) : null;
+  const reply = needsReply(l);
+  const ev = l.kind === "event";
+  const open = reply && (!l.reply_date || l.reply_type === "partial");
+  const left = reply && l.due ? dayDiff(l.due) : null;
   const tone = !open ? "text-green-700" : left == null ? "" : left < 0 ? "text-red-700 font-semibold" : left <= 1 ? "text-amber-700 font-semibold" : "";
-  const status = l.reply_type === "full"
+  const status = !reply
+    ? l.sent_at ? `أُرسلت ${fmtD(l.sent_at.slice(0, 10))}` : "لم تُرسل بعد"
+    : l.reply_type === "full"
     ? `اكتمل الرد ${fmtD(l.reply_date)}`
     : l.reply_type === "partial"
       ? `رد جزئي ${fmtD(l.reply_date)}`
@@ -87,45 +94,59 @@ function LetterRow({ c, l, partyName, partyRole, refText, canWrite, onEdit, onMa
     <div className="@container rounded-xl border border-line p-3">
       <div className="grid items-center gap-3 @3xl:grid-cols-[1.4fr_1fr_1fr_auto]">
         <div>
-          <div className="text-xs text-muted">{partyRole}</div>
+          <div className="text-xs text-muted">{ev ? "المدعوون" : partyRole}</div>
           <div className="font-semibold">{partyName}</div>
         </div>
         <div className="text-sm">
-          <div className="text-xs text-muted">أسئلة واستفسارات</div>
+          <div className={`text-xs ${isQuestions(l) ? "text-muted" : "font-semibold text-brand"}`}>{corrLabel(l)}</div>
           {fmtD(l.letter_date)} {refText && <span className="text-xs text-muted">· {showRef(refText)}</span>}
         </div>
         <div className={`text-sm ${tone}`}>
-          <div className="text-xs font-normal text-muted">مهلة الرد</div>
-          {l.due ? `${fmtD(l.due)} · ${status}` : status}
+          <div className="text-xs font-normal text-muted">{reply ? "مهلة الرد" : "الحالة"}</div>
+          {reply && l.due ? `${fmtD(l.due)} · ${status}` : status}
         </div>
         {canWrite && (
           <div className="flex flex-wrap items-center gap-1.5">
-            <button disabled={pending} onClick={() => start(() => markSent(c.id, l.id, !l.sent_at))} className={b(!!l.sent_at)}>
-              {l.sent_at ? "✓ تم الإرسال" : "تم الإرسال"}
-            </button>
-            <button disabled={pending} onClick={() => start(() => setReply(c.id, l.id, l.reply_type === "partial" ? null : "partial", todayStr()))} className={b(l.reply_type === "partial")}>
-              رد جزئي
-            </button>
-            <button disabled={pending} onClick={() => start(() => setReply(c.id, l.id, l.reply_type === "full" ? null : "full", todayStr()))} className={b(l.reply_type === "full")}>
-              اكتمل الرد
-            </button>
-            <button onClick={word} title="خطاب Word" className="rounded-lg border border-line px-2 py-1.5 text-sm">📄</button>
-            <button onClick={onMail} title="إيميل مع المرفق" className="rounded-lg border border-line px-2 py-1.5 text-sm">✉</button>
-            <button onClick={onEdit} aria-label="تعديل الخطاب" className="px-2 text-muted hover:text-brand">
+            {ev ? (
+              <span className="text-xs text-muted">أُرسل من «المواعيد»</span>
+            ) : (
+              <>
+                <button disabled={pending} onClick={() => start(() => markSent(c.id, l.id, !l.sent_at))} className={b(!!l.sent_at)}>
+                  {l.sent_at ? "✓ تم الإرسال" : "تم الإرسال"}
+                </button>
+                {reply && (
+                  <>
+                    <button disabled={pending} onClick={() => start(() => setReply(c.id, l.id, l.reply_type === "partial" ? null : "partial", todayStr()))} className={b(l.reply_type === "partial")}>
+                      رد جزئي
+                    </button>
+                    <button disabled={pending} onClick={() => start(() => setReply(c.id, l.id, l.reply_type === "full" ? null : "full", todayStr()))} className={b(l.reply_type === "full")}>
+                      اكتمل الرد
+                    </button>
+                  </>
+                )}
+                <button onClick={word} title="الخطاب Word" className="rounded-lg border border-line px-2 py-1.5 text-sm">📄</button>
+                <button onClick={onMail} title="إيميل مع المرفقات" className="rounded-lg border border-line px-2 py-1.5 text-sm">✉</button>
+              </>
+            )}
+            <button onClick={onEdit} aria-label="تعديل" className="px-2 text-muted hover:text-brand">
               ✎
             </button>
           </div>
         )}
       </div>
+      {(l.sent_files?.length ?? 0) > 0 && <p className="mt-1.5 text-xs text-muted">📎 أُرسل معه: {l.sent_files!.join("، ")}</p>}
       {werr && <p className="mt-2 text-sm text-red-700">{werr}</p>}
     </div>
   );
 }
 
 function SetupModal({ c, settings, onClose }: { c: Case; settings: CaseSettings; onClose: () => void }) {
+  const [kind, setKind] = useState<CorrKind>("questions");
   const tplNames = Object.keys(settings.qTemplates);
   const [tpl, setTpl] = useState(tplNames[0] ?? "");
   const [questions, setQuestions] = useState((settings.qTemplates[tpl] ?? []).join("\n"));
+  const [body, setBody] = useState("");
+  const [needs, setNeeds] = useState(true);
   const main = c.parties.filter((p) => p.side !== 3).sort((a, b) => a.side - b.side || a.sort - b.sort);
   const others = c.parties.filter((p) => p.side === 3);
   const [res, action, pending] = useActionState<QRes, FormData>(async (s, f) => {
@@ -133,9 +154,32 @@ function SetupModal({ c, settings, onClose }: { c: Case; settings: CaseSettings;
     if (r?.ok) onClose();
     return r;
   }, null);
+  const pickKind = (k: CorrKind) => {
+    setKind(k);
+    setBody(corrOpening(k, c));
+    setNeeds(k !== "minutes");
+    if (k === "questions") setQuestions((settings.qTemplates[tpl] ?? []).join("\n"));
+    else if (k === "docs_request" || k === "clarify") setQuestions("");
+  };
+  const items = kind === "questions" || kind === "docs_request" || kind === "clarify";
+  const label = CORR_KINDS.find(([k]) => k === kind)?.[1] ?? "";
   return (
-    <Modal title="إعداد خطابات الأسئلة" onClose={onClose} width="max-w-3xl">
+    <Modal title="مراسلة جديدة" onClose={onClose} width="max-w-3xl">
       <form action={action} className="space-y-4">
+        <input type="hidden" name="kind" value={kind} />
+        <input type="hidden" name="kind_label" value={label} />
+        <Field label="نوع المراسلة">
+          <select value={kind} onChange={(e) => pickKind(e.target.value as CorrKind)} className={inputCls}>
+            {CORR_KINDS.map(([k, l]) => (
+              <option key={k} value={k}>{l}</option>
+            ))}
+          </select>
+        </Field>
+        {kind === "other" && (
+          <Field label="اكتب نوع المراسلة">
+            <input name="title" required placeholder="مثال: إخطار بتغيير موعد المعاينة" className={inputCls} />
+          </Field>
+        )}
         <div>
           <span className="text-sm text-muted">الأطراف (خطاب لكل طرف)</span>
           <div className="mt-1 flex flex-wrap gap-3">
@@ -152,27 +196,47 @@ function SetupModal({ c, settings, onClose }: { c: Case; settings: CaseSettings;
           <Field label="تاريخ الخطاب">
             <input type="date" name="letter_date" defaultValue={todayStr()} className={inputCls} />
           </Field>
-          <Field label="مهلة الرد (أيام)">
-            <input type="number" name="days" min={1} max={60} defaultValue={settings.defaultReplyDays} className={inputCls} />
-          </Field>
-          <Field label="قالب الأسئلة">
-            <select value={tpl} onChange={(e) => { setTpl(e.target.value); setQuestions((settings.qTemplates[e.target.value] ?? []).join("\n")); }} className={inputCls}>
-              {tplNames.map((n) => (
-                <option key={n}>{n}</option>
-              ))}
-            </select>
-          </Field>
+          {kind !== "minutes" && (
+            <Field label="ينتظر رداً؟">
+              <input type="hidden" name="needs_reply_box" value="1" />
+              <label className="mt-2 flex items-center gap-2 text-sm">
+                <input type="checkbox" name="needs_reply" checked={needs} onChange={(e) => setNeeds(e.target.checked)} /> نعم، بمهلة رد
+              </label>
+            </Field>
+          )}
+          {needs && kind !== "minutes" && (
+            <Field label="مهلة الرد (أيام)">
+              <input type="number" name="days" min={1} max={60} defaultValue={settings.defaultReplyDays} className={inputCls} />
+            </Field>
+          )}
+          {kind === "questions" && (
+            <Field label="قالب الأسئلة">
+              <select value={tpl} onChange={(e) => { setTpl(e.target.value); setQuestions((settings.qTemplates[e.target.value] ?? []).join("\n")); }} className={inputCls}>
+                {tplNames.map((n) => (
+                  <option key={n}>{n}</option>
+                ))}
+              </select>
+            </Field>
+          )}
         </div>
-        <Field label="الأسئلة (سؤال في كل سطر، عدّلها لهذه الدعوى)">
-          <textarea name="questions" rows={10} value={questions} onChange={(e) => setQuestions(e.target.value)} className={inputCls + " leading-7"} />
-        </Field>
+        {kind !== "questions" && kind !== "start" && (
+          <Field label={items ? "نص الخطاب قبل القائمة" : "نص المراسلة (فقرة في كل سطر)"}>
+            <textarea name="body" rows={items ? 3 : 8} value={body} onChange={(e) => setBody(e.target.value)} className={inputCls + " leading-7"} />
+          </Field>
+        )}
+        {kind === "start" && <p className="rounded-lg bg-background p-3 text-sm text-muted">يُكتب الخطاب من نموذج «إخطار الأطراف باستلام التكليف وبدء المأمورية»، ببيانات الدعوى ومهلة الرد.</p>}
+        {items && (
+          <Field label={kind === "questions" ? "الأسئلة (سؤال في كل سطر، عدّلها لهذه الدعوى)" : kind === "docs_request" ? "المستندات المطلوبة (مستند في كل سطر)" : "النقاط المطلوب توضيحها (نقطة في كل سطر)"}>
+            <textarea name="questions" rows={kind === "questions" ? 10 : 6} value={questions} onChange={(e) => setQuestions(e.target.value)} className={inputCls + " leading-7"} />
+          </Field>
+        )}
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" name="with_ref" defaultChecked /> إصدار رقم مرجعي لكل خطاب
         </label>
-        <p className="text-xs text-muted">بعد الإعداد: 📄 لتنزيل الخطاب Word، و✉ لتنزيل مسودة Outlook مع الخطاب مرفقاً.</p>
+        <p className="text-xs text-muted">بعد الإعداد: 📄 لتنزيل الخطاب Word، و✉ للإيميل مع المرفقات (الخطاب، والحكم التمهيدي، وأي ملف آخر).</p>
         <Msg res={res} />
         <button disabled={pending} className="rounded-lg bg-ink hover:bg-ink-hover px-6 py-2 font-semibold text-white disabled:opacity-60">
-          {pending ? "جارٍ الإعداد…" : "إعداد الخطابات"}
+          {pending ? "جارٍ الإعداد…" : "إعداد المراسلات"}
         </button>
       </form>
     </Modal>
@@ -188,35 +252,52 @@ function EditModal({ c, l, partyName, hasRef, onClose }: { c: Case; l: QLetter; 
     return r;
   }, null);
   return (
-    <Modal title={`خطاب الأسئلة: ${partyName}`} onClose={onClose} width="max-w-3xl">
+    <Modal title={`${corrLabel(l)}: ${partyName}`} onClose={onClose} width="max-w-3xl">
       <form action={action} className="space-y-4">
+        {l.kind === "other" && (
+          <Field label="نوع المراسلة">
+            <input name="title" defaultValue={l.title ?? ""} className={inputCls} />
+          </Field>
+        )}
         <div className="grid gap-3 sm:grid-cols-3">
           <Field label="تاريخ الخطاب">
             <input type="date" name="letter_date" defaultValue={l.letter_date} className={inputCls} />
           </Field>
-          <Field label="مهلة الرد (أيام)">
-            <input type="number" name="days" min={1} defaultValue={l.days} className={inputCls} />
-          </Field>
-          <Field label="آخر موعد للرد (للتمديد غيّره هنا)">
-            <input type="date" name="due" defaultValue={l.due ?? ""} className={inputCls} />
-          </Field>
+          {needsReply(l) && (
+            <>
+              <Field label="مهلة الرد (أيام)">
+                <input type="number" name="days" min={1} defaultValue={l.days} className={inputCls} />
+              </Field>
+              <Field label="آخر موعد للرد (للتمديد غيّره هنا)">
+                <input type="date" name="due" defaultValue={l.due ?? ""} className={inputCls} />
+              </Field>
+            </>
+          )}
         </div>
-        <Field label="الأسئلة (سؤال في كل سطر)">
-          <textarea name="questions" rows={10} defaultValue={l.questions.join("\n")} className={inputCls + " leading-7"} />
-        </Field>
+        {!needsReply(l) && <input type="hidden" name="days" value={l.days} />}
+        {!isQuestions(l) && l.kind !== "start" && l.kind !== "event" && (
+          <Field label="نص المراسلة">
+            <textarea name="body" rows={5} defaultValue={l.body ?? ""} className={inputCls + " leading-7"} />
+          </Field>
+        )}
+        {(isQuestions(l) || l.questions.length > 0 || l.kind === "docs_request" || l.kind === "clarify") && (
+          <Field label={isQuestions(l) ? "الأسئلة (سؤال في كل سطر)" : "البنود (بند في كل سطر)"}>
+            <textarea name="questions" rows={8} defaultValue={l.questions.join("\n")} className={inputCls + " leading-7"} />
+          </Field>
+        )}
         <Msg res={res} />
         <div className="flex flex-wrap items-center gap-3">
           <button disabled={pending} className="rounded-lg bg-ink hover:bg-ink-hover px-6 py-2 font-semibold text-white disabled:opacity-60">
             حفظ
           </button>
           {!hasRef && (
-            <button type="button" onClick={() => start(async () => { const r = await issueLetterRef(c.id, l.id, partyName); setNote(r?.text ?? ""); })} className="rounded-lg border border-line px-3 py-2 text-sm">
+            <button type="button" onClick={() => start(async () => { const r = await issueLetterRef(c.id, l.id, partyName, l.kind ?? "questions", corrLabel(l)); setNote(r?.text ?? ""); })} className="rounded-lg border border-line px-3 py-2 text-sm">
               إصدار رقم مرجعي
             </button>
           )}
           {note && <span className="text-sm text-green-700">{note}</span>}
           <span className="flex-1" />
-          <Confirm2 label="حذف الخطاب" confirmLabel="تأكيد الحذف" onConfirm={() => start(async () => { await deleteLetter(c.id, l.id); onClose(); })} />
+          <Confirm2 label="حذف المراسلة" confirmLabel="تأكيد الحذف" onConfirm={() => start(async () => { await deleteLetter(c.id, l.id); onClose(); })} />
         </div>
       </form>
     </Modal>
@@ -235,11 +316,13 @@ function MailModal({ c, l, refText, office, onClose }: { c: Case; l: QLetter; re
   const [cc, setCc] = useState("");
   const mail = useOfficeMail();
   useAutoCc(mail, setCc);
-  const build = () => {
-    const v = qLetterVars(c, { ...l, send_to: toLawyer ? "lawyer" : "party" }, refText, office);
-    return qMailBody(c, l, refText, office, v.addr);
+  const label = corrLabel(l);
+  const mailBody = (lawyer: boolean) => {
+    const v = qLetterVars(c, { ...l, send_to: lawyer ? "lawyer" : "party" }, refText, office);
+    return isQuestions(l) ? qMailBody(c, l, refText, office, v.addr) : corrMailBody(c, l, label, refText, office, v.addr, corrDueLine(l));
   };
-  const [subject, setSubject] = useState(`أسئلة واستفسارات الخبير في الدعوى رقم ${caseRef(c)}`);
+  const build = () => mailBody(toLawyer);
+  const [subject, setSubject] = useState(`${label} في الدعوى رقم ${caseRef(c)}`);
   const [body, setBody] = useState(build);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
@@ -247,16 +330,17 @@ function MailModal({ c, l, refText, office, onClose }: { c: Case; l: QLetter; re
   const recipients = () => [...new Set([...sel, ...extra.split(/[,;،\s]+/).map((x) => x.trim()).filter(Boolean)])];
   const attachment = async () => {
     const { blob } = await buildQDoc(c, { ...l, send_to: toLawyer ? "lawyer" : "party" }, refText, office);
-    const name = safeName(`أسئلة الخبير ${normRole(p?.role)} ${c.case_no ?? ""} ${l.letter_date}`) + ".docx";
+    const name = safeName(`${label} ${normRole(p?.role)} ${c.case_no ?? ""} ${l.letter_date}`) + ".docx";
     return { name, type: DOCX_MIME, b64: bufToB64(await blob.arrayBuffer()) };
   };
-  const letterName = `أسئلة الخبير ${normRole(p?.role)} ${c.case_no ?? ""} ${l.letter_date}`;
+  const letterName = `${label} ${normRole(p?.role)} ${c.case_no ?? ""} ${l.letter_date}`;
   // the Word letter made by the platform is attached until the signed PDF is added
   const [files, setFiles] = useState<MailFile[]>([{ key: "word", name: safeName(letterName) + ".docx", size: 0, on: true, make: () => attachment() }]);
   const markDone = () =>
     start(async () => {
       await setLetterSendTo(c.id, l.id, toLawyer ? "lawyer" : "party");
       if (!l.sent_at) await markSent(c.id, l.id, true);
+      await setSentFiles(c.id, l.id, files.filter((f) => f.on).map((f) => f.name));
     });
   async function download() {
     const to = recipients();
@@ -273,11 +357,11 @@ function MailModal({ c, l, refText, office, onClose }: { c: Case; l: QLetter; re
     }
   }
   return (
-    <Modal title={`إيميل أسئلة الخبير · ${p?.name ?? ""}`} onClose={onClose} width="max-w-3xl">
+    <Modal title={`إيميل ${label} · ${p?.name ?? ""}`} onClose={onClose} width="max-w-3xl">
       <p className="mb-3 text-sm text-muted">يُرسل الإيميل مباشرة من بريد المكتب المربوط، أو يُنزَّل ملف مسودة (.eml) يفتح في Outlook، وفي الحالتين مع المرفقات المختارة أدناه. بعدها يُعلَّم الخطاب «تم الإرسال».</p>
       {p?.lawyer && (
         <label className="mb-2 flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={toLawyer} onChange={(e) => { setToLawyer(e.target.checked); const v = qLetterVars(c, { ...l, send_to: e.target.checked ? "lawyer" : "party" }, refText, office); setBody(qMailBody(c, l, refText, office, v.addr)); }} /> مخاطبة المحامي ({p.lawyer}) بصفته وكيل الطرف
+          <input type="checkbox" checked={toLawyer} onChange={(e) => { setToLawyer(e.target.checked); setBody(mailBody(e.target.checked)); }} /> مخاطبة المحامي ({p.lawyer}) بصفته وكيل الطرف
         </label>
       )}
       <div className="space-y-1 rounded-lg border border-line p-3 text-sm">
@@ -299,7 +383,7 @@ function MailModal({ c, l, refText, office, onClose }: { c: Case; l: QLetter; re
         <span className="text-muted">النص</span>
         <textarea rows={12} value={body} onChange={(e) => setBody(e.target.value)} className={inputCls + " leading-7"} />
       </label>
-      <MailFiles caseId={c.id} letterId={l.id} letterName={letterName} files={files} setFiles={setFiles} />
+      <MailFiles caseId={c.id} letterId={l.id} letterName={letterName} files={files} setFiles={setFiles} judgmentOn={isQuestions(l) || l.kind === "start" || l.kind === "docs_request"} />
       {err && <p className="mt-2 text-sm text-red-700">{err}</p>}
       <div className="mt-4 flex flex-wrap gap-2">
         <SendNow
@@ -309,7 +393,7 @@ function MailModal({ c, l, refText, office, onClose }: { c: Case; l: QLetter; re
           prepare={async () => {
             const to = recipients();
             if (!to.length) return "اختر مرسلاً إليه واحداً على الأقل.";
-            return { to, cc, subject, body, ...(await forSending(files)), what: `أسئلة الخبير إلى ${p?.name ?? ""}` };
+            return { to, cc, subject, body, ...(await forSending(files)), what: `${label} إلى ${p?.name ?? ""}` };
           }}
           onSent={() => (markDone(), onClose())}
         />

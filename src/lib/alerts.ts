@@ -1,5 +1,6 @@
 // Alert rules, ported from the prototype. Pure functions: same input → same alerts, on server or client.
 import type { Case, QLetter } from "@/lib/cases";
+import { corrLabel } from "@/lib/corr";
 import { dayDiff, days, fmtD, todayStr, money } from "@/lib/format";
 
 export const AL_RULES = { DEP_AMBER: 5, DEP_RED: 14, RECENT: 60, Q_AFTER: 2, Q_RED: 5, SCHED_AFTER: 7, SCHED_RED: 14, HEAR_DAYS: 14, DL_DAYS: 14 };
@@ -46,12 +47,12 @@ export function caseAlerts(c: Case, letters: QLetter[], snoozes: Snooze[] = []):
   // reply periods
   letters.forEach((l) => {
     if (!l.sent_at && l.letter_date <= t && -dayDiff(l.letter_date) >= 1)
-      add(`qnotsent|${l.id}`, "amber", `خطاب الأسئلة إلى ${pname(l.party_id)} لم يُعلَّم «تم الإرسال»`, "questions", "فتح الأسئلة");
+      add(`qnotsent|${l.id}`, "amber", `${corrLabel(l)} إلى ${pname(l.party_id)} لم يُعلَّم «تم الإرسال»`, "questions", "فتح المراسلات");
     else if (l.sent_at && qOpen(l) && l.due) {
       const dd = dayDiff(l.due);
       const part = l.reply_type === "partial" ? "رد جزئياً و" : "";
       if (dd < 0) add(`qlate|${l.id}`, "red", `${pname(l.party_id)} ${part}انتهت مهلة رده منذ ${days(dd)}`, "questions", "تسجيل الرد أو التمديد");
-      else if (dd <= 1) add(`qdue|${l.id}`, "amber", `تنتهي مهلة رد ${pname(l.party_id)} ${dd === 0 ? "اليوم" : "غداً"}`, "questions", "فتح الأسئلة");
+      else if (dd <= 1) add(`qdue|${l.id}`, "amber", `تنتهي مهلة رد ${pname(l.party_id)} ${dd === 0 ? "اليوم" : "غداً"}`, "questions", "فتح المراسلات");
     }
   });
 

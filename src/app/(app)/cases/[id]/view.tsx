@@ -25,12 +25,12 @@ import {
 } from "../actions";
 
 export type CaseSettings = { refPrefix: string; qTemplates: Record<string, string[]>; defaultReplyDays: number };
-type P = { officeId: string; c: Case; members: Member[]; notes: Note[]; letters: QLetter[]; alerts: Alert[]; office: OfficeInfo; procRows: ProcRow[]; refs: Ref[]; settings: CaseSettings; canWrite: boolean; canAssign: boolean; isExpert: boolean; bundle: { items: BundleItem[]; final: CaseFinal | null } | null };
+type P = { officeId: string; c: Case; members: Member[]; notes: Note[]; letters: QLetter[]; corr: QLetter[]; alerts: Alert[]; office: OfficeInfo; procRows: ProcRow[]; refs: Ref[]; settings: CaseSettings; canWrite: boolean; canAssign: boolean; isExpert: boolean; bundle: { items: BundleItem[]; final: CaseFinal | null } | null };
 
 const panel = "rounded-2xl border border-line bg-white p-5";
 const btn = "rounded-lg border border-line px-3 py-1.5 text-sm hover:bg-background";
 
-export default function CaseView({ officeId, c, members, notes, letters, alerts, refs, settings, office, procRows, canWrite, canAssign, isExpert, bundle }: P) {
+export default function CaseView({ officeId, c, members, notes, letters, corr, alerts, refs, settings, office, procRows, canWrite, canAssign, isExpert, bundle }: P) {
   const nums = bundle ? bundleNumbers(c, bundle.items) : undefined;
   // the home "start here" list ticks "open the sample case" once it was opened
   useEffect(() => {
@@ -53,7 +53,7 @@ export default function CaseView({ officeId, c, members, notes, letters, alerts,
       <DataPanel c={c} canWrite={canWrite} />
       <MoneyPanel c={c} officeId={officeId} canWrite={canWrite} />
       <DocsPanel c={c} letters={letters} refs={refs} prefix={settings.refPrefix} office={office} procRows={procRows} nums={nums} canWrite={canWrite} replyDays={settings.defaultReplyDays} onQuestions={() => { setQSetup(true); document.getElementById("questions")?.scrollIntoView({ behavior: "smooth" }); }} />
-      <QuestionsPanel c={c} letters={letters} refs={refs} settings={settings} office={office} canWrite={canWrite} openSetup={qSetup} onSetupClose={() => setQSetup(false)} />
+      <QuestionsPanel c={c} letters={corr} refs={refs} settings={settings} office={office} canWrite={canWrite} openSetup={qSetup} onSetupClose={() => setQSetup(false)} />
       <EventsPanel c={c} canWrite={canWrite} office={office} />
       <BundlePanel c={c} letters={letters} office={office} officeId={officeId} bundle={bundle} canWrite={canWrite} />
       <ArchivePanel c={c} refs={refs} members={members} prefix={settings.refPrefix} canWrite={canWrite} />

@@ -268,6 +268,28 @@ export function qMailBody(c: Case, l: QLetter, ref: string, office: OfficeInfo, 
     .replace(/\n\n\n+/g, "\n\n");
 }
 
+// the email of any other letter to a party (kinds of «المراسلات الإجرائية»), the letter itself attached
+export function corrMailBody(c: Case, l: QLetter, label: string, ref: string, office: OfficeInfo, addr: Addr, dueLine: string) {
+  return [
+    `${addr.title} / ${addr.name}          ${addr.honor}`,
+    addr.agent,
+    "تحية طيبة وبعد،",
+    "",
+    `الموضوع: ${label} في الدعوى ${caseRef(c)}`,
+    "",
+    ...(l.body ?? "").split("\n").map((x) => x.trim()).filter(Boolean),
+    ...(l.questions.length ? ["", ...l.questions.map((q, k) => `${k + 1}. ${q}`)] : []),
+    ...(dueLine ? ["", dueLine] : []),
+    "",
+    `مرفق: ${label}${ref ? " رقم " + ref : ""}.`,
+    "",
+    "وتفضلوا بقبول فائق التقدير والاحترام،",
+    signLine(office.specialty, office.expertName),
+  ]
+    .join("\n")
+    .replace(/\n\n\n+/g, "\n\n");
+}
+
 export const TEMPLATE_KINDS: [string, string][] = [
   ["questions", "خطاب أسئلة واستفسارات الخبير"],
   ["letter", "كتاب إلى المحكمة (إشعار مباشرة، تأجيل، أمانة)"],

@@ -21,37 +21,69 @@ async function done(caseId: string, action: string, detail?: Record<string, unkn
   revalidatePath("/");
 }
 
-// One letter per selected party, same questions, date and reply period.
+const REF_CAT: Record<string, string> = { questions: "أسئلة واستفسارات", start: "إخطار بدء المأمورية" };
+const NEED_0035 = "يلزم تشغيل تحديث قاعدة البيانات 0035 أولاً لهذا النوع من المراسلات.";
+
+// «مراسلة جديدة»: one letter per selected party, of the chosen kind, same text, date and reply period.
 export async function createLetters(caseId: string, _: QRes, f: FormData): Promise<QRes> {
   const ctx = await getCtx();
   const supabase = await createClient();
+  const kind = String(f.get("kind") || "questions");
+  const title = String(f.get("title") || "").trim();
+  const body = String(f.get("body") || "").trim();
   const partyIds = f.getAll("party").map(String);
   const date = String(f.get("letter_date") || "");
+  const needs = kind === "minutes" ? false : f.has("needs_reply_box") ? f.get("needs_reply") === "on" : true;
   const days = Number(f.get("days") || 5);
   const questions = String(f.get("questions") || "").split("\n").map((q) => q.trim()).filter(Boolean);
   const withRef = f.get("with_ref") === "on";
+  const label = kind === "other" ? title : String(f.get("kind_label") || "");
+  if (kind === "other" && !title) return { ok: false, text: "اكتب نوع المراسلة." };
   if (!partyIds.length) return { ok: false, text: "اختر طرفاً واحداً على الأقل." };
   if (!date) return { ok: false, text: "اختر تاريخ الخطاب." };
-  if (!questions.length) return { ok: false, text: "أضف سؤالاً واحداً على الأقل." };
+  if (kind === "questions" && !questions.length) return { ok: false, text: "أضف سؤالاً واحداً على الأقل." };
+  if ((kind === "docs_request" || kind === "clarify") && !questions.length) return { ok: false, text: "اكتب بنداً واحداً على الأقل." };
+  if ((kind === "other" || kind === "minutes") && !body) return { ok: false, text: "اكتب نص المراسلة." };
   const { data: parties } = await supabase.from("parties").select("id, name, role").eq("case_id", caseId).in("id", partyIds);
   for (const p of parties ?? []) {
     let refId: string | null = null;
     if (withRef) {
       const { data, error: re } = await supabase.rpc("issue_ref_number", {
-        p_office: ctx.officeId, p_category: "أسئلة واستفسارات", p_case: caseId, p_event: null, p_title: `أسئلة واستفسارات — ${p.name}`,
+        p_office: ctx.officeId, p_category: REF_CAT[kind] ?? "كتاب", p_case: caseId, p_event: null, p_title: `${label || "مراسلة"} — ${p.name}`,
       });
       if (re) return { ok: false, text: re.message.includes("NO_REG") ? "أدخل رقم قيد الخبير من «الإعدادات» أولًا، لأنه جزء من الرقم المرجعي." : re.message };
       refId = (data as { id: string } | null)?.id ?? null;
     }
-    const { error } = await supabase.from("question_letters").insert({
+    const row: Record<string, unknown> = {
       case_id: caseId, office_id: ctx.officeId, party_id: p.id, addressee: addressee(p.name),
-      letter_date: date, days, due: addDays(date, days), questions, ref_id: refId,
-    });
-    if (error) return { ok: false, text: error.message };
+      letter_date: date, days, due: needs ? addDays(date, days) : null, questions, ref_id: refId,
+    };
+    if (kind !== "questions") Object.assign(row, { kind, title: kind === "other" ? title : null, needs_reply: needs, body: body || null });
+    const { error } = await supabase.from("question_letters").insert(row);
+    if (error) return { ok: false, text: /kind|needs_reply|title|body/.test(error.message) ? NEED_0035 : error.message };
   }
-  await done(caseId, "إعداد خطابات الأسئلة", { parties: (parties ?? []).map((p) => p.name) });
+  await done(caseId, `إعداد مراسلة: ${label || "أسئلة واستفسارات الخبير"}`, { parties: (parties ?? []).map((p) => p.name) });
   revalidatePath("/refs");
-  return { ok: true, text: "أُعدّت الخطابات." };
+  return { ok: true, text: "أُعدّت المراسلات." };
+}
+
+// an appointment email sent from «المواعيد» is recorded in the register too (sent, no reply expected)
+export async function logEventMail(caseId: string, eventId: string, title: string, to: string, files: string[]) {
+  const ctx = await getCtx();
+  const supabase = await createClient();
+  await supabase.from("question_letters").insert({
+    case_id: caseId, office_id: ctx.officeId, party_id: null, addressee: to, letter_date: new Date().toISOString().slice(0, 10),
+    days: 0, due: null, questions: [], kind: "event", title, needs_reply: false, event_id: eventId, sent_at: new Date().toISOString(), sent_files: files,
+  });
+  revalidatePath(`/cases/${caseId}`);
+}
+
+// the files that went with a letter's email
+export async function setSentFiles(caseId: string, id: string, names: string[]) {
+  const ctx = await getCtx();
+  const supabase = await createClient();
+  await supabase.from("question_letters").update({ sent_files: names }).eq("id", id).eq("office_id", ctx.officeId);
+  revalidatePath(`/cases/${caseId}`);
 }
 
 export async function updateLetter(caseId: string, id: string, _: QRes, f: FormData): Promise<QRes> {
@@ -61,13 +93,16 @@ export async function updateLetter(caseId: string, id: string, _: QRes, f: FormD
   const days = Number(f.get("days") || 5);
   const questions = String(f.get("questions") || "").split("\n").map((q) => q.trim()).filter(Boolean);
   const due = String(f.get("due") || "") || addDays(date, days);
+  const extra: Record<string, unknown> = {};
+  if (f.has("body")) extra.body = String(f.get("body") || "").trim() || null;
+  if (f.has("title")) extra.title = String(f.get("title") || "").trim() || null;
   const { error } = await supabase
     .from("question_letters")
-    .update({ letter_date: date, days, due, questions })
+    .update({ letter_date: date, days, due, questions, ...extra })
     .eq("id", id)
     .eq("office_id", ctx.officeId);
   if (error) return { ok: false, text: error.message };
-  await done(caseId, "تعديل خطاب الأسئلة");
+  await done(caseId, "تعديل مراسلة");
   return { ok: true, text: "حُفظ." };
 }
 
@@ -75,7 +110,7 @@ export async function markSent(caseId: string, id: string, sent: boolean) {
   const ctx = await getCtx();
   const supabase = await createClient();
   await supabase.from("question_letters").update({ sent_at: sent ? new Date().toISOString() : null }).eq("id", id).eq("office_id", ctx.officeId);
-  await done(caseId, sent ? "إرسال خطاب الأسئلة" : "إلغاء علامة الإرسال");
+  await done(caseId, sent ? "إرسال مراسلة إلى طرف" : "إلغاء علامة الإرسال");
 }
 
 export async function setReply(caseId: string, id: string, type: "partial" | "full" | null, date: string | null, note: string | null = null) {
@@ -100,11 +135,11 @@ export async function deleteLetter(caseId: string, id: string) {
   const ctx = await getCtx();
   const supabase = await createClient();
   await supabase.from("question_letters").delete().eq("id", id).eq("office_id", ctx.officeId);
-  await done(caseId, "حذف خطاب الأسئلة");
+  await done(caseId, "حذف مراسلة");
 }
 
-export async function issueLetterRef(caseId: string, id: string, partyName: string) {
-  const r = await issueRef(caseId, "أسئلة واستفسارات", `أسئلة واستفسارات — ${partyName}`);
+export async function issueLetterRef(caseId: string, id: string, partyName: string, kind = "questions", label = "أسئلة واستفسارات") {
+  const r = await issueRef(caseId, REF_CAT[kind] ?? "كتاب", `${label} — ${partyName}`);
   if (!r?.ok || !r.id) return r;
   const ctx = await getCtx();
   const supabase = await createClient();

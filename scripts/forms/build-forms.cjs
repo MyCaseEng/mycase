@@ -176,6 +176,22 @@ const FORMS = {
     para("علماً بأن عدم الرد خلال المهلة المحددة سيُشار إليه في تقرير الخبرة، وستباشر الخبرة أعمالها بناءً على ما هو متاح من مستندات.", { before: 120 }),
     ...signature(),
   ],
+  // a letter to a party, of any kind: free text (one paragraph per line)
+  letter: () => [
+    ...dateRef(), ...toParty(),
+    subject("{{SUBJECT}} في الدعوى رقم {{CASE_NO}}"), hello(),
+    para("{{BODY}}"),
+    ...signature(),
+  ],
+  // a letter to a party that lists what is asked (documents, clarifications…) and when the reply is due
+  letter_items: () => [
+    ...dateRef(), ...toParty(),
+    subject("{{SUBJECT}} في الدعوى رقم {{CASE_NO}}"), hello(),
+    para("{{BODY}}"),
+    para("{{Q}}", { num: "n2" }),
+    para("{{DUE_LINE}}", { before: 160 }),
+    ...signature(),
+  ],
   // 03
   meeting: () => [
     ...title("محضر اجتماع رقم {{MEET_NO}}", "في الدعوى رقم {{CASE_NO}} — {{AUTH}}"),

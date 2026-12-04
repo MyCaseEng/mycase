@@ -1,6 +1,7 @@
 // The platform's standard forms (public/forms/<kind>.docx, approved 2026.11.17) and the data that fills them.
 // An office that uploads its own Word template for a kind (Settings → Word templates) gets its own instead.
 import type { Case, Ev, Party, QLetter } from "@/lib/cases";
+import { corrLabel } from "@/lib/corr";
 import { arTime, dayName, invitedOf, OFFICE_PLACE, partyAddr, procAttsBySide, procLine, procList, qDaysTxt, sideLabel, sideLine, type OfficeInfo, type ProcRow } from "@/lib/docs";
 import { DOTS } from "@/lib/docx";
 import { caseRef, fmtD, normRole, todayStr } from "@/lib/format";
@@ -84,6 +85,36 @@ export function questionsForm(c: Case, l: QLetter, office: OfficeInfo, ref: stri
     vars: { ...common(c, office, ref, l.letter_date), ...to, DAYS: qDaysTxt(l.days), DUE: l.due ? `${dayName(l.due)} ${fmtD(l.due)}` : D },
     lists: { Q: l.questions.length ? l.questions : [D] },
   };
+}
+
+// «المراسلات الإجرائية»: any letter to one party. Questions and the start letter keep their own forms;
+// the others use the general letter (free text, and a numbered list when something is asked).
+export function corrForm(c: Case, l: QLetter, office: OfficeInfo, ref: string): Filled {
+  if (!l.kind || l.kind === "questions") return questionsForm(c, l, office, ref);
+  const p = c.parties.find((x) => x.id === l.party_id);
+  const to = p ? toParty(p, l.send_to === "lawyer") : { TO_LINE: `السادة / ${l.addressee ?? D} المحترمين`, TO_SUB: "" };
+  if (l.kind === "start" && p) return { ...startForm(c, p, office, ref, l.days), vars: { ...startForm(c, p, office, ref, l.days).vars, ...common(c, office, ref, l.letter_date), ...to } };
+  const body = (l.body ?? "").split("\n").map((x) => x.trim()).filter(Boolean);
+  const vars = { ...common(c, office, ref, l.letter_date), ...to, SUBJECT: corrLabel(l), DUE_LINE: corrDueLine(l) };
+  if (l.questions.length) return { kind: "letter_items", vars, lists: { BODY: body.length ? body : [D], Q: l.questions } };
+  return { kind: "letter", vars, lists: { BODY: body.length ? body : [D] } };
+}
+export const corrDueLine = (l: QLetter) =>
+  l.needs_reply === false ? "" : `ونرجو موافاتنا بذلك خلال ${qDaysTxt(l.days)} من تاريخ هذا الخطاب${l.due ? `، أي في موعد أقصاه ${dayName(l.due)} ${fmtD(l.due)}` : ""}.`;
+
+// the opening text each kind starts with (edited before the letter is made)
+export function corrOpening(kind: string, c: Case) {
+  const from = c.authority ? ` من ${c.authority}` : "";
+  switch (kind) {
+    case "docs_request":
+      return `في إطار المأمورية المسندة إلينا${from} في الدعوى المذكورة أعلاه، وبعد دراسة ما قُدّم من مستندات، نرجو منكم تزويدنا بالمستندات التالية، مرتبة ومرقّمة مع فهرس بها:`;
+    case "clarify":
+      return `في إطار المأمورية المسندة إلينا${from} في الدعوى المذكورة أعلاه، نرجو منكم موافاتنا بتوضيح كتابي للنقاط التالية، مع إرفاق ما يؤيدها من مستندات:`;
+    case "minutes":
+      return `نرفق لكم طيه نسخة من محضر ${"…"} المنعقد بتاريخ ${"…"} في الدعوى المذكورة أعلاه، للاطلاع والعلم.`;
+    default:
+      return "";
+  }
 }
 
 // 03 / 04 — minutes of a meeting or an inspection
