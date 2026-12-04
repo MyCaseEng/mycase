@@ -108,20 +108,6 @@ export const GUIDE: GuideTask[] = [
     },
   },
   {
-    id: "q-templates", stage: "start", icon: "file", title: "أسئلة الخبير ومهلة الرد", who: "مدير المكتب", href: "/settings?tab=templates", open: "الإعدادات",
-    intro: "في «الإعدادات»، تبويب «نماذج الخبير (قوالب Word)»، أسفل الصفحة قسم «أسئلة الخبير»:",
-    steps: [
-      "مهلة الرد المقترحة بالأيام: تُكتب في خطاب الأسئلة وخطاب بدء المأمورية، وتعدّلها في كل خطاب.",
-      "اسم قالب الأسئلة، مثل: مقاولات، إيجارات.",
-      "أسئلة القالب: سؤال في كل سطر. تختاره لاحقًا عند إعداد خطابات الأسئلة داخل الدعوى.",
-      "«حفظ».",
-    ],
-    shot: {
-      path: "/settings?tab=templates", clip: frm("أسئلة الخبير"), maxH: 1100,
-      marks: ["input[name=defaultReplyDays]", "input[name=tpl_name] >> nth=0", "textarea[name=tpl_body] >> nth=0", `${frm("أسئلة الخبير")} button:has-text("حفظ")`],
-    },
-  },
-  {
     id: "word-templates", stage: "start", icon: "file", title: "قوالب Word الخاصة بمكتبك", who: "مدير المكتب", href: "/settings?tab=templates", open: "الإعدادات",
     intro: "تستعمل المنصة نماذجها القياسية تلقائيًا. وإن أردت صياغة مكتبك أو ترويسة جهة معيّنة، في «الإعدادات» تبويب «نماذج الخبير (قوالب Word)»:",
     steps: [

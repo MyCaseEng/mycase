@@ -1,8 +1,6 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getCtx } from "@/lib/office";
-import { getSettings } from "@/lib/settings";
-import { QTPL_DEFAULT } from "@/lib/refs";
 import { FORM_KINDS } from "@/lib/forms";
 import { ARB_FORM_KINDS } from "@/lib/arb-forms";
 import { SRCS } from "@/lib/format";
@@ -57,29 +55,6 @@ async function saveOffice(_: unknown, form: FormData): Promise<{ ok: boolean; te
 }
 
 
-// the expert's question templates and the default reply period of his letters to the parties
-async function saveQuestions(_: unknown, form: FormData): Promise<{ ok: boolean; text: string }> {
-  "use server";
-  const ctx = await getCtx();
-  const supabase = await createClient();
-  const { data: cur } = await supabase.from("office_settings").select("data").eq("office_id", ctx.officeId).maybeSingle();
-  const names = form.getAll("tpl_name").map((v) => String(v).trim());
-  const bodies = form.getAll("tpl_body").map((v) => String(v));
-  const qTemplates: Record<string, string[]> = {};
-  names.forEach((n, i) => {
-    const qs = (bodies[i] ?? "").split("\n").map((q) => q.trim()).filter(Boolean);
-    if (n && qs.length) qTemplates[n] = qs;
-  });
-  const data = { ...((cur?.data as object) ?? {}), defaultReplyDays: Math.max(1, Number(form.get("defaultReplyDays") || 5)), qTemplates };
-  const [{ error }] = await Promise.all([
-    supabase.from("office_settings").upsert({ office_id: ctx.officeId, data, updated_at: new Date().toISOString() }),
-    supabase.from("activity").insert({ office_id: ctx.officeId, action: "تعديل أسئلة الخبير", detail: { side: "expertise" } }),
-  ]);
-  if (error) return { ok: false, text: "تعذّر الحفظ: " + error.message };
-  revalidatePath("/settings");
-  return { ok: true, text: "تم الحفظ" };
-}
-
 // the pattern of the office's reference numbers
 async function saveRefs(_: unknown, form: FormData): Promise<{ ok: boolean; text: string }> {
   "use server";
@@ -105,8 +80,6 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
   const { data: office } = await supabase.from("offices").select("*").eq("id", ctx.officeId).single();
   const { data: wordTpls } = await supabase.from("templates").select("kind, assign_src, file_name, updated_at").eq("office_id", ctx.officeId);
   const isAdmin = ctx.role === "admin";
-  const st = await getSettings(ctx.officeId);
-  const tpls = Object.entries(Object.keys(st.qTemplates).length ? st.qTemplates : QTPL_DEFAULT);
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <h1 className="text-2xl font-bold">الإعدادات</h1>
@@ -260,28 +233,6 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
           ))}
         </div>
       </section>
-      )}
-      {tab === "templates" && (
-      <SaveForm action={saveQuestions} canSave={isAdmin} className="space-y-4 rounded-xl border border-line bg-white p-5">
-        <div>
-          <h2 className="font-semibold">أسئلة الخبير</h2>
-          <p className="text-sm leading-7 text-muted">محتوى خطاب «أسئلة واستفسارات الخبير» إلى الأطراف. تختار القالب داخل الدعوى فتُملأ أسئلته، ثم تعدّلها لتلك الدعوى.</p>
-        </div>
-        <label className="block max-w-xs">
-          <span className="text-sm font-medium">مهلة الرد المقترحة (أيام)</span>
-          <input name="defaultReplyDays" type="number" min={1} defaultValue={st.defaultReplyDays} disabled={!isAdmin} className="mt-1 w-full rounded-lg border border-line px-3 py-2 disabled:bg-background" />
-          <span className="mt-1 block text-xs text-muted">تُكتب في خطاب الأسئلة وخطاب بدء المأمورية، وتعدّلها في كل خطاب.</span>
-        </label>
-        <div className="space-y-3">
-          <span className="text-sm font-medium">قوالب الأسئلة <span className="font-normal text-muted">(سؤال في كل سطر. لقالب جديد اكتب اسمه وأسئلته في الخانات الفارغة)</span></span>
-          {[...tpls, ["", []] as [string, string[]]].map(([name, qs], i) => (
-            <div key={i} className="space-y-1 rounded-lg border border-line p-3">
-              <input name="tpl_name" defaultValue={name} placeholder="اسم القالب (مثل: مقاولات، إيجارات)" disabled={!isAdmin} className="w-full rounded-lg border border-line px-3 py-1.5 font-semibold disabled:bg-background" />
-              <textarea name="tpl_body" rows={name ? 6 : 3} defaultValue={qs.join("\n")} disabled={!isAdmin} className="w-full rounded-lg border border-line px-3 py-2 text-sm leading-7 disabled:bg-background" />
-            </div>
-          ))}
-        </div>
-      </SaveForm>
       )}
       {tab === "arb_templates" && (
       <section className="space-y-3 rounded-xl border border-line bg-white p-5">
