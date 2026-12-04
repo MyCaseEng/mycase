@@ -32,7 +32,11 @@ async function saveOffice(_: unknown, form: FormData): Promise<{ ok: boolean; te
     })
     .eq("id", ctx.officeId);
   if (error) return { ok: false, text: "تعذّر الحفظ: " + error.message };
-  // what the office practises, and the arbitrator's details (update 0032). An activity that still has files cannot be removed.
+  if (form.has("arb_reg")) {
+    const { error: e1 } = await supabase.from("offices").update({ arb_reg: String(form.get("arb_reg") || "").trim() || null }).eq("id", ctx.officeId);
+    if (e1) return { ok: false, text: /arb_/.test(e1.message) ? "يلزم تشغيل تحديث قاعدة البيانات 0032 أولاً." : "تعذّر الحفظ: " + e1.message };
+  }
+  // what the office practises (update 0032). An activity that still has files cannot be removed.
   if (form.has("act_box")) {
     const acts = (["expertise", "arbitration"] as const).filter((a) => form.get("act_" + a) === "on");
     if (!acts.length) return { ok: false, text: "اختر نشاطاً واحداً على الأقل: الخبرة أو التحكيم." };
@@ -56,7 +60,7 @@ async function saveArbSettings(_: unknown, form: FormData): Promise<{ ok: boolea
   if (ctx.role !== "admin") return { ok: false, text: "للخبير فقط." };
   const supabase = await createClient();
   const t = (k: string) => String(form.get(k) || "").trim();
-  const { error } = await supabase.from("offices").update({ arb_profession: t("arb_profession") || null, arb_reg: t("arb_reg") || null, arb_centers: t("arb_centers") || null }).eq("id", ctx.officeId);
+  const { error } = await supabase.from("offices").update({ arb_profession: t("arb_profession") || null, arb_centers: t("arb_centers") || null }).eq("id", ctx.officeId);
   if (error) return { ok: false, text: /arb_/.test(error.message) ? "يلزم تشغيل تحديث قاعدة البيانات 0032 أولاً." : "تعذّر الحفظ: " + error.message };
   const { data: cur } = await supabase.from("office_settings").select("data").eq("office_id", ctx.officeId).maybeSingle();
   const arbDefaults = { seat: t("seat"), language: t("language"), law: t("law"), currency: t("currency"), rules: t("rules"), replyDays: Math.max(1, Number(t("replyDays") || 14)) };
@@ -139,66 +143,96 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
       {tab === "team" && <TeamTab />}
       {tab === "mail" && <MailTab result={typeof sp.mail === "string" ? sp.mail : undefined} />}
       {tab === "office" && (
-      <SaveForm action={saveOffice} canSave={isAdmin} className="space-y-4 rounded-xl border border-line bg-white p-5">
-        <h2 className="font-semibold">بيانات المكتب</h2>
-        <label className="block">
-          <span className="text-sm text-muted">اسم المكتب</span>
-          <input name="name" defaultValue={office?.name ?? ""} disabled={!isAdmin} required className="mt-1 w-full rounded-lg border border-line px-3 py-2 disabled:bg-background" />
-        </label>
-        <label className="block">
-          <span className="text-sm text-muted">اسم الخبير (للتوقيع في الخطابات والتقارير)</span>
-          <input name="expert" defaultValue={office?.expert_name ?? ""} disabled={!isAdmin} placeholder="إن تُرك فارغاً يوقَّع باسم مدير المكتب" className="mt-1 w-full rounded-lg border border-line px-3 py-2 disabled:bg-background" />
-        </label>
-        <div className="grid gap-3 sm:grid-cols-3">
-          <label className="block">
-            <span className="text-sm text-muted">رقم قيد الخبير</span>
-            <input name="expert_reg" defaultValue={office?.expert_reg ?? ""} disabled={!isAdmin} className="mt-1 w-full rounded-lg border border-line px-3 py-2 disabled:bg-background" />
-          </label>
-          <label className="block">
-            <span className="text-sm text-muted">هاتف المكتب</span>
-            <input name="phone" dir="ltr" defaultValue={office?.phone ?? ""} disabled={!isAdmin} className="mt-1 w-full rounded-lg border border-line px-3 py-2 text-right disabled:bg-background" />
-          </label>
-          <label className="block">
-            <span className="text-sm text-muted">بريد المكتب</span>
-            <input name="email" type="email" dir="ltr" defaultValue={office?.email ?? ""} disabled={!isAdmin} className="mt-1 w-full rounded-lg border border-line px-3 py-2 text-right disabled:bg-background" />
-          </label>
-        </div>
-        <p className="-mt-2 text-xs text-muted">تُطبع هذه البيانات في ترويسة النماذج (الخطابات والمحاضر والتقرير).</p>
-        {/* The country is chosen once when the office is created; it is shown here, not edited. */}
-        <div>
-          <span className="text-sm text-muted">الدولة (تُحدَّد مرة واحدة عند إنشاء المكتب)</span>
-          <div className="mt-1 flex items-center gap-2 rounded-lg border border-line bg-background px-3 py-2">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={flagUrl(validCountry(office?.country))} alt="" width={18} height={18} className="size-[18px] rounded-full" />
-            {countryName(office?.country)}
-          </div>
-        </div>
-        <div>
-          <span className="text-sm text-muted">نوع وتخصص الخبرة (يُحدَّد مرة واحدة عند إنشاء المكتب)</span>
-          <div className="mt-1 flex items-center gap-2 rounded-lg border border-line bg-background px-3 py-2">
-            <span className="text-brand"><SpecialtyIcon code={office?.specialty} size={18} /></span>
-            {specialtyOf(office?.specialty).name}
-          </div>
-        </div>
-        <fieldset className="rounded-lg border border-line p-3">
-          <legend className="px-1 text-sm text-muted">نشاط المكتب</legend>
-          <input type="hidden" name="act_box" value="1" />
-          <div className="flex flex-wrap gap-5">
-            {(["expertise", "arbitration"] as const).map((a) => (
-              <label key={a} className="flex items-center gap-2">
-                <input type="checkbox" name={"act_" + a} defaultChecked={ctx.activities.includes(a)} disabled={!isAdmin} className="size-4 accent-[var(--brand)]" />
-                {a === "expertise" ? "الخبرة القضائية" : "التحكيم"}
+      <SaveForm action={saveOffice} canSave={isAdmin} className="space-y-5 rounded-xl border border-line bg-white p-5">
+        {(() => {
+          const exp = ctx.activities.includes("expertise"), arb = ctx.activities.includes("arbitration");
+          const who = exp && arb ? "الخبير والمحكّم" : arb ? "المحكّم" : "الخبير";
+          const field = "mt-1 w-full rounded-lg border border-line px-3 py-2 disabled:bg-background";
+          return (
+            <>
+              <div>
+                <h2 className="text-lg font-semibold">{exp && arb ? "بيانات مكتب الخبرة والتحكيم" : arb ? "بيانات مكتب التحكيم" : "بيانات مكتب الخبرة"}</h2>
+                <p className="text-sm text-muted">تُطبع في ترويسة كل النماذج: الخطابات والمحاضر والتقارير{arb ? " والأوامر الإجرائية والأحكام" : ""}.</p>
+              </div>
+              <label className="block">
+                <span className="text-sm font-medium">اسم المكتب</span>
+                <input name="name" defaultValue={office?.name ?? ""} disabled={!isAdmin} required className={field} />
               </label>
-            ))}
-          </div>
-          <p className="mt-1 text-xs text-muted">من يمارس الاثنين يتنقل بينهما من مفتاح «الخبرة | التحكيم» أعلى الصفحة.</p>
-          <p className="mt-2 text-xs text-muted">بيانات المحكّم وإعدادات ملفات التحكيم في «إعدادات التحكيم».</p>
-        </fieldset>
-        <label className="block">
-          <span className="text-sm text-muted">عنوان المكتب (يُطبع في الترويسة، وفي المحاضر إذا كان الموعد في مقر المكتب)</span>
-          <input name="address" defaultValue={office?.address ?? ""} disabled={!isAdmin} className="mt-1 w-full rounded-lg border border-line px-3 py-2 disabled:bg-background" />
-        </label>
-        {!isAdmin && <p className="text-sm text-muted">يعدّل هذه البيانات مدير المكتب.</p>}
+              <label className="block">
+                <span className="text-sm font-medium">اسم {who}</span>
+                <input name="expert" defaultValue={office?.expert_name ?? ""} disabled={!isAdmin} placeholder="إن تُرك فارغاً يوقَّع باسم صاحب الحساب" className={field} />
+                <span className="mt-1 block text-xs text-muted">يُكتب في توقيع كل المستندات{exp && arb ? "، بصفة الخبير في دعاوى الخبرة وبصفة المحكّم في ملفات التحكيم" : ""}.</span>
+              </label>
+              <div className="grid gap-4 sm:grid-cols-2">
+                {exp && (
+                  <label className="block">
+                    <span className="text-sm font-medium">رقم قيد الخبير</span>
+                    <input name="expert_reg" defaultValue={office?.expert_reg ?? ""} disabled={!isAdmin} className={field} />
+                    <span className="mt-1 block text-xs text-muted">في جدول الخبراء لدى وزارة العدل. يُطبع في ترويسة نماذج الخبرة ويدخل في الرقم المرجعي.</span>
+                  </label>
+                )}
+                {arb && (
+                  <label className="block">
+                    <span className="text-sm font-medium">رقم قيد المحكّم <span className="font-normal text-muted">(إن وُجد)</span></span>
+                    <input name="arb_reg" defaultValue={(office as { arb_reg?: string } | null)?.arb_reg ?? ""} disabled={!isAdmin} className={field} />
+                    <span className="mt-1 block text-xs text-muted">في جدول المحكّمين لدى وزارة العدل. يُطبع في ترويسة نماذج التحكيم.</span>
+                  </label>
+                )}
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="block">
+                  <span className="text-sm font-medium">هاتف المكتب</span>
+                  <input name="phone" dir="ltr" defaultValue={office?.phone ?? ""} disabled={!isAdmin} className={field + " text-right"} />
+                </label>
+                <label className="block">
+                  <span className="text-sm font-medium">بريد المكتب</span>
+                  <input name="email" type="email" dir="ltr" defaultValue={office?.email ?? ""} disabled={!isAdmin} className={field + " text-right"} />
+                </label>
+              </div>
+              <label className="block">
+                <span className="text-sm font-medium">عنوان المكتب</span>
+                <input name="address" defaultValue={office?.address ?? ""} disabled={!isAdmin} className={field} />
+                <span className="mt-1 block text-xs text-muted">يُطبع في الترويسة، وفي المحاضر إذا كان الموعد في مقر المكتب.</span>
+              </label>
+              <div className="grid gap-4 sm:grid-cols-2">
+                {/* chosen once when the office is created: shown here, not edited */}
+                <div>
+                  <span className="text-sm font-medium">الدولة</span>
+                  <div className="mt-1 flex items-center gap-2 rounded-lg border border-line bg-background px-3 py-2">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={flagUrl(validCountry(office?.country))} alt="" width={18} height={18} className="size-[18px] rounded-full" />
+                    {countryName(office?.country)}
+                  </div>
+                  <span className="mt-1 block text-xs text-muted">تُحدَّد مرة واحدة عند إنشاء المكتب.</span>
+                </div>
+                {exp && (
+                  <div>
+                    <span className="text-sm font-medium">نوع وتخصص الخبرة</span>
+                    <div className="mt-1 flex items-center gap-2 rounded-lg border border-line bg-background px-3 py-2">
+                      <span className="text-brand"><SpecialtyIcon code={office?.specialty} size={18} /></span>
+                      {specialtyOf(office?.specialty).name}
+                    </div>
+                    <span className="mt-1 block text-xs text-muted">يُحدَّد مرة واحدة عند إنشاء المكتب.</span>
+                  </div>
+                )}
+              </div>
+              <fieldset className="rounded-lg border border-line p-4">
+                <legend className="px-1 text-sm font-medium">نشاط المكتب</legend>
+                <input type="hidden" name="act_box" value="1" />
+                <div className="flex flex-wrap gap-6">
+                  {(["expertise", "arbitration"] as const).map((a) => (
+                    <label key={a} className="flex items-center gap-2">
+                      <input type="checkbox" name={"act_" + a} defaultChecked={ctx.activities.includes(a)} disabled={!isAdmin} className="size-4 accent-[var(--brand)]" />
+                      {a === "expertise" ? "الخبرة القضائية" : "التحكيم"}
+                    </label>
+                  ))}
+                </div>
+                <p className="mt-2 text-xs text-muted">من يمارس الاثنين يتنقل بينهما من مفتاح «الخبرة | التحكيم» أعلى الصفحة. بعد تفعيل نشاط جديد احفظ، فتظهر خاناته هنا وإعداداته في صندوقه.</p>
+              </fieldset>
+              {!isAdmin && <p className="text-sm text-muted">يعدّل هذه البيانات صاحب المكتب.</p>}
+            </>
+          );
+        })()}
       </SaveForm>
       )}
       {tab === "refs" && (

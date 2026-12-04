@@ -41,11 +41,11 @@ export default function ArbSettings({
   disabled: boolean;
 }) {
   const [p, setP] = useState(v.profession);
-  const [r, setR] = useState(v.reg);
+  const r = v.reg; // edited with the office data
   const line = [name || "اسم صاحب المكتب", p, r ? `رقم القيد في جدول المحكّمين: ${r}` : ""].filter(Boolean).join(" — ");
   return (
     <div className="space-y-5">
-      <Section n={1} title="بيانات المحكّم" sub="تُطبع في ترويسة كل نماذج التحكيم: القبول والإفصاح، والأوامر الإجرائية، والمحاضر، والحكم.">
+      <Section n={1} title="صفة المحكّم" sub="تُطبع في ترويسة نماذج التحكيم مع اسمك ورقم قيدك (من «بيانات المكتب»).">
         <div className="grid gap-4 sm:grid-cols-2">
           <F label="الصفة المهنية" hint="مهنتك فقط، دون اسمك. الاسم يؤخذ من «بيانات المكتب».">
             <input name="arb_profession" value={p} onChange={(e) => setP(e.target.value)} disabled={disabled} list="professions" placeholder="مثل: مهندس مدني، محامٍ، محاسب قانوني" className={input} />
@@ -54,9 +54,6 @@ export default function ArbSettings({
                 <option key={x} value={x} />
               ))}
             </datalist>
-          </F>
-          <F label="رقم القيد في جدول المحكّمين بوزارة العدل" hint="اختياري. يُكتب إن كنت مقيّداً في الجدول (المادة 37 من قانون التحكيم).">
-            <input name="arb_reg" value={r} onChange={(e) => setR(e.target.value)} disabled={disabled} dir="ltr" className={input + " text-right"} />
           </F>
           <F label="مراكز التحكيم المدرج فيها" hint="اختياري. للعرض في ملفك فقط، ولا يُطبع في النماذج.">
             <input name="arb_centers" defaultValue={v.centers} disabled={disabled} placeholder="مثل: مركز قطر الدولي للتوفيق والتحكيم" className={input} />
