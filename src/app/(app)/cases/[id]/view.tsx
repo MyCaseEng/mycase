@@ -8,6 +8,7 @@ import ArchivePanel from "./archive";
 import EventMail from "./event-mail";
 import PlaceFields from "./place-fields";
 import JudgmentFile from "./judgment-file";
+import { contactOptions } from "../../contacts/actions";
 import DocsPanel from "./docs";
 import MoneyPanel from "./money";
 import BundlePanel from "./bundle";
@@ -268,6 +269,19 @@ function EditCaseModal({ c, onClose }: { c: Case; onClose: () => void }) {
 }
 
 export function PartyModal({ caseId, p, onClose, arb }: { caseId: string; p: Party | null; onClose: () => void; arb?: boolean }) {
+  // «دليل التواصل»: a name picked from the directory fills its phone, email and address (only empty fields)
+  const [dir, setDir] = useState<{ name: string; category: string; phone: string | null; email: string | null; address: string | null }[]>([]);
+  useEffect(() => {
+    contactOptions().then(setDir, () => setDir([]));
+  }, []);
+  const fillFrom = (el: HTMLInputElement, fields: [string, "phone" | "email" | "address"][]) => {
+    const hit = dir.find((d) => d.name === el.value.trim());
+    if (!hit || !el.form) return;
+    for (const [name, k] of fields) {
+      const f = el.form.elements.namedItem(name) as HTMLInputElement | null;
+      if (f && !f.value && hit[k]) f.value = hit[k]!;
+    }
+  };
   const [, start] = useTransition();
   const [res, action, pending] = useActionState<Res, FormData>(async (s, f) => {
     const r = await saveParty(caseId, p?.id ?? null, s, f);
@@ -290,7 +304,12 @@ export function PartyModal({ caseId, p, onClose, arb }: { caseId: string; p: Par
           </select>
         </Field>
         <Field label="الاسم الكامل" wide>
-          <input name="name" required defaultValue={p?.name ?? ""} className={inputCls} />
+          <input name="name" required list="dir-names" defaultValue={p?.name ?? ""} onChange={(e) => fillFrom(e.currentTarget, [["phone", "phone"], ["email", "email"], ["address", "address"]])} className={inputCls} />
+          <datalist id="dir-names">
+            {dir.filter((d) => d.category !== "مكتب محاماة").map((d) => (
+              <option key={d.name} value={d.name} />
+            ))}
+          </datalist>
         </Field>
         <Field label="هاتف الطرف">
           <input name="phone" dir="ltr" defaultValue={p?.phone ?? ""} className={inputCls + " text-right"} />
@@ -304,7 +323,12 @@ export function PartyModal({ caseId, p, onClose, arb }: { caseId: string; p: Par
           </Field>
         )}
         <Field label="المحامي أو مكتب المحاماة" wide>
-          <input name="lawyer" defaultValue={p?.lawyer ?? ""} className={inputCls} />
+          <input name="lawyer" list="dir-lawyers" defaultValue={p?.lawyer ?? ""} onChange={(e) => fillFrom(e.currentTarget, [["lawyer_phone", "phone"], ["lawyer_email", "email"]])} className={inputCls} />
+          <datalist id="dir-lawyers">
+            {dir.filter((d) => d.category === "مكتب محاماة").map((d) => (
+              <option key={d.name} value={d.name} />
+            ))}
+          </datalist>
         </Field>
         <Field label="هاتف المحامي">
           <input name="lawyer_phone" dir="ltr" defaultValue={p?.lawyer_phone ?? ""} className={inputCls + " text-right"} />
