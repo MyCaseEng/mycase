@@ -173,3 +173,23 @@ export async function recordSent(
   await done(caseId, `إرسال مراسلة: ${m.title ?? "مراسلة"}`, { name: p?.name });
   return { ok: true, text: "سُجّلت المراسلة." };
 }
+
+// A written reminder for a letter whose reply time has passed: kept under that letter, with a last time to reply;
+// the letter's own reply time moves to it, so the alerts follow the new date.
+export async function recordReminder(caseId: string, m: { letterId: string; days: number; sendTo: "party" | "lawyer"; files: string[] }): Promise<QRes> {
+  const ctx = await getCtx();
+  if (ctx.role === "viewer") return { ok: false, text: "حسابك للمشاهدة فقط." };
+  const supabase = await createClient();
+  const { data: orig } = await supabase.from("question_letters").select("id, party_id, addressee").eq("id", m.letterId).eq("case_id", caseId).eq("office_id", ctx.officeId).maybeSingle();
+  if (!orig) return { ok: false, text: "لم يُعثر على المراسلة الأصلية." };
+  const today = new Date().toISOString().slice(0, 10);
+  const due = addDays(today, m.days);
+  const { error } = await supabase.from("question_letters").insert({
+    case_id: caseId, office_id: ctx.officeId, party_id: orig.party_id, addressee: orig.addressee, letter_date: today, days: m.days, due, questions: [],
+    sent_at: new Date().toISOString(), send_to: m.sendTo, kind: "reminder", title: "تذكير", needs_reply: false, body: `ref:${orig.id}`, sent_files: m.files,
+  });
+  if (error) return { ok: false, text: /kind|body|needs_reply/.test(error.message) ? NEED_0035 : error.message };
+  await supabase.from("question_letters").update({ due, days: m.days }).eq("id", orig.id).eq("office_id", ctx.officeId);
+  await done(caseId, "إرسال تذكير بالرد", { name: orig.addressee });
+  return { ok: true, text: "سُجّل التذكير." };
+}

@@ -119,10 +119,25 @@ export function procAuto(c: Case, letters: QLetter[]): ProcLine[] {
     L.push({ key: "assign", date: assign, ord: 0, auto: true, grp: "0", att: "الحكم",
       text: "تم تكليفنا بالمأمورية من المحكمة الموقرة، وتم الاطلاع على الحكم التمهيدي وملف وأوراق الدعوى وما قدم فيها من مستندات" });
   const sentBy = new Map<string, Party[]>();
-  letters.forEach((l) => {
+  // the letters to the parties (appointment emails and reminders have their own lines)
+  letters.filter((l) => l.kind !== "event" && l.kind !== "reminder").forEach((l) => {
     const d = (l.sent_at ?? "").slice(0, 10) || l.letter_date;
     const p = party(l.party_id);
     if (d && p) sentBy.set(d, [...(sentBy.get(d) ?? []), p]);
+  });
+  // a written reminder after the reply time passed, and — when its last time passed too — that no reply came
+  letters.filter((l) => l.kind === "reminder" && l.body?.startsWith("ref:")).forEach((rm) => {
+    const orig = letters.find((x) => x.id === rm.body!.slice(4));
+    const p = party(rm.party_id);
+    const r = role(p);
+    const d = (rm.sent_at ?? "").slice(0, 10) || rm.letter_date;
+    if (!orig || !p) return;
+    const od = fmtD((orig.sent_at ?? "").slice(0, 10) || orig.letter_date);
+    L.push({ key: `remind|${rm.id}`, date: d, ord: 3, auto: true,
+      text: `قام الخبير بتذكير ${r} كتابياً بالرد على خطابه المؤرخ ${od}، ومنحه مهلة أخيرة${rm.due ? " حتى " + fmtD(rm.due) : ""}` });
+    if (rm.due && rm.due < t && !orig.reply_date)
+      L.push({ key: `noreply|${rm.id}`, date: rm.due, ord: 3, auto: true,
+        text: `انقضت المهلة الأخيرة دون أن ${isFem(r) ? "تزودنا" : "يزودنا"} ${r} بالرد على خطاب الخبير المؤرخ ${od} رغم تذكيره، وعليه باشر الخبير أعماله بناءً على المستندات المتوفرة` });
   });
   sentBy.forEach((ps, d) =>
     L.push({ key: `qsent|${d}`, date: d, ord: 1, auto: true,
@@ -299,13 +314,15 @@ export function qLetterVars(c: Case, l: QLetter, ref: string, office: OfficeInfo
 
 // The email that goes with a letter to a party: a short covering text, one per kind of letter — the questions,
 // items or text themselves are in the attached letter, never repeated in the email — then the attachments list.
-export function corrMailText(c: Case, l: QLetter, label: string, office: OfficeInfo, addr: Addr, attLines: string[]) {
+export function corrMailText(c: Case, l: QLetter, label: string, office: OfficeInfo, addr: Addr, attLines: string[], orig?: QLetter) {
   const from = c.authority ? ` من ${c.authority}` : "";
   const period = `خلال ${qDaysTxt(l.days)} من تاريخه${l.due ? ` (أي في موعد أقصاه ${dayName(l.due)} ${fmtD(l.due)})` : ""}`;
   const reply = l.needs_reply !== false;
   const kind = l.kind ?? "questions";
   const lead =
-    kind === "questions"
+    kind === "reminder" && orig
+      ? `إلحاقاً بخطابنا (${orig.kind === "other" ? orig.title || "مراسلة" : orig.kind === "start" ? "إخطار بدء المأمورية" : orig.kind === "docs_request" ? "طلب مستندات إضافية" : orig.kind === "clarify" ? "طلب توضيحات" : "أسئلة واستفسارات الخبير"}) المرسل إليكم بتاريخ ${fmtD((orig.sent_at ?? "").slice(0, 10) || orig.letter_date)}، والذي انتهت مهلة الرد عليه${orig.due ? ` في ${fmtD(orig.due)}` : ""} دون أن يردنا ردكم حتى تاريخه، نذكّركم بضرورة موافاتنا بالرد ${period}.\n\nوفي حال انقضاء هذه المهلة دون رد، سيباشر الخبير أعماله بناءً على المستندات المتوفرة لديه، ويُثبت ذلك في تقريره.`
+      : kind === "questions"
       ? `في إطار المأمورية المسندة إلينا${from} في الدعوى المذكورة أعلاه، نرجو منكم تزويدنا بالرد على الأسئلة والاستفسارات المرفقة ${period}، مع إرفاق المستندات اللازمة.`
       : kind === "start"
         ? `نفيدكم بأنه ورد إلينا تكليف${from} بمباشرة أعمال الخبرة في الدعوى المذكورة أعلاه، ونرفق لكم خطاب الإخطار ببدء المأمورية، ونرجو موافاتنا بما ورد فيه ${period}.`

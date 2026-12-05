@@ -9,8 +9,8 @@ import type { Ref } from "@/lib/refs";
 import { fmtD, dayDiff, days, todayStr, caseRef } from "@/lib/format";
 import { Field, Modal, Msg, inputCls } from "@/components/ui";
 import Confirm2 from "@/components/confirm2";
-import { updateLetter, markSent, setReply, deleteLetter, recordSent, type QRes } from "../q-actions";
-import { CORR_KINDS, corrLabel, needsReply, type CorrKind } from "@/lib/corr";
+import { updateLetter, markSent, setReply, deleteLetter, recordSent, recordReminder, type QRes } from "../q-actions";
+import { CORR_KINDS, corrLabel, needsReply, reminderOf, type CorrKind } from "@/lib/corr";
 import type { CaseSettings } from "./view";
 import { attachmentLines, corrMailText, groupAddr, type OfficeInfo, type Reach } from "@/lib/docs";
 import { buildEml, safeName, saveBlob } from "@/lib/docx";
@@ -25,8 +25,11 @@ const LETTER_WORD: Record<string, string> = { questions: "الأسئلة وال�
 export default function QuestionsPanel({ c, letters, settings, office, canWrite }: { c: Case; letters: QLetter[]; refs: Ref[]; settings: CaseSettings; office: OfficeInfo; canWrite: boolean }) {
   const [compose, setCompose] = useState(false);
   const [edit, setEdit] = useState<QLetter | null>(null);
+  const [remind, setRemind] = useState<QLetter | null>(null);
   const party = (id: string | null) => c.parties.find((p) => p.id === id);
-  const rows = [...letters].sort((a, b) => (b.sent_at ?? b.letter_date).localeCompare(a.sent_at ?? a.letter_date));
+  // reminders are shown under the letter they follow
+  const reminders = (id: string) => letters.filter((x) => reminderOf(x) === id).sort((a, b) => (a.sent_at ?? "").localeCompare(b.sent_at ?? ""));
+  const rows = letters.filter((x) => !reminderOf(x)).sort((a, b) => (b.sent_at ?? b.letter_date).localeCompare(a.sent_at ?? a.letter_date));
   return (
     <section id="questions" className={`${panel} scroll-mt-4`}>
       <div className="mb-1 flex items-center gap-3">
@@ -43,17 +46,18 @@ export default function QuestionsPanel({ c, letters, settings, office, canWrite 
       ) : (
         <div className="space-y-2">
           {rows.map((l) => (
-            <Row key={l.id} c={c} l={l} partyName={party(l.party_id)?.name ?? l.addressee ?? "—"} partyRole={pRole(party(l.party_id) ?? { role: "" })} canWrite={canWrite} onEdit={() => setEdit(l)} />
+            <Row key={l.id} c={c} l={l} partyName={party(l.party_id)?.name ?? l.addressee ?? "—"} partyRole={pRole(party(l.party_id) ?? { role: "" })} canWrite={canWrite} onEdit={() => setEdit(l)} reminders={reminders(l.id)} onRemind={() => setRemind(l)} />
           ))}
         </div>
       )}
       {compose && <Compose c={c} settings={settings} office={office} onClose={() => setCompose(false)} />}
+      {remind && <Compose c={c} settings={settings} office={office} remind={remind} onClose={() => setRemind(null)} />}
       {edit && <EditModal c={c} l={edit} partyName={party(edit.party_id)?.name ?? edit.addressee ?? ""} onClose={() => setEdit(null)} />}
     </section>
   );
 }
 
-function Row({ c, l, partyName, partyRole, canWrite, onEdit }: { c: Case; l: QLetter; partyName: string; partyRole: string; canWrite: boolean; onEdit: () => void }) {
+function Row({ c, l, partyName, partyRole, canWrite, onEdit, reminders = [], onRemind }: { c: Case; l: QLetter; partyName: string; partyRole: string; canWrite: boolean; onEdit: () => void; reminders?: QLetter[]; onRemind?: () => void }) {
   const [pending, start] = useTransition();
   const reply = needsReply(l);
   const ev = l.kind === "event";
@@ -100,6 +104,12 @@ function Row({ c, l, partyName, partyRole, canWrite, onEdit }: { c: Case; l: QLe
                     تم الإرسال
                   </button>
                 )}
+                {/* the reply time has passed: a written reminder, with a last time to reply */}
+                {open && left != null && left < 0 && onRemind && (
+                  <button onClick={onRemind} className="rounded-lg border border-red-300 bg-red-50 px-3 py-1.5 text-sm font-semibold text-red-800 hover:bg-red-100">
+                    ✉ تذكير
+                  </button>
+                )}
                 {reply && l.sent_at && (
                   <>
                     <button disabled={pending} onClick={() => start(() => setReply(c.id, l.id, l.reply_type === "partial" ? null : "partial", todayStr()))} className={b(l.reply_type === "partial")}>
@@ -119,18 +129,25 @@ function Row({ c, l, partyName, partyRole, canWrite, onEdit }: { c: Case; l: QLe
         )}
       </div>
       {(l.sent_files?.length ?? 0) > 0 && <p className="mt-1.5 text-xs text-muted">📎 أُرسل معه: {l.sent_files!.join("، ")}</p>}
+      {reminders.map((r) => (
+        <p key={r.id} className="mt-1.5 text-xs text-red-800">
+          ↩ تذكير كتابي أُرسل {fmtD((r.sent_at ?? "").slice(0, 10) || r.letter_date)}{r.due ? ` · مهلة أخيرة حتى ${fmtD(r.due)}` : ""}
+          {(r.sent_files?.length ?? 0) > 0 ? ` · 📎 ${r.sent_files!.join("، ")}` : ""}
+        </p>
+      ))}
     </div>
   );
 }
 
 // a new correspondence: kind, party, its emails, the attachments, the email text — then send (or record)
-function Compose({ c, settings, office, onClose }: { c: Case; settings: CaseSettings; office: OfficeInfo; onClose: () => void }) {
+// remind: a written reminder for that letter (its reply time has passed): same party, a last time to reply
+function Compose({ c, settings, office, onClose, remind }: { c: Case; settings: CaseSettings; office: OfficeInfo; onClose: () => void; remind?: QLetter }) {
   const parties = useMemo(() => [...c.parties].sort((a, b) => a.side - b.side || a.sort - b.sort), [c.parties]);
-  const [kind, setKind] = useState<CorrKind>("questions");
+  const [kind, setKind] = useState<CorrKind>(remind ? "reminder" : "questions");
   const [title, setTitle] = useState("");
   // the addressees: each party, or the parties addressed together (one lawyer for several, or one acting for others)
   const groups = useMemo(() => groupsOf(parties), [parties]);
-  const [partyId, setPartyId] = useState(groups[0]?.[0]?.id ?? "");
+  const [partyId, setPartyId] = useState((remind ? groups.find((x) => x.some((y) => y.id === remind.party_id)) : groups[0])?.[0]?.id ?? "");
   const g = useMemo(() => groups.find((x) => x[0].id === partyId) ?? [], [groups, partyId]);
   const p = g[0] as Party | undefined;
   // one line per address: a lawyer acting for several parties appears once
@@ -140,8 +157,8 @@ function Compose({ c, settings, office, onClose }: { c: Case; settings: CaseSett
     g.filter((x) => x.lawyer_email).forEach((x) => law.set(x.lawyer_email!.toLowerCase(), [...(law.get(x.lawyer_email!.toLowerCase()) ?? []), x]));
     return [...own, ...[...law.entries()].map(([em, ps]) => ({ key: "l" + em, email: ps[0].lawyer_email!, label: `وكيل ${rolesOf(ps)}: ${ps[0].lawyer ?? ""}`, ps, lawyer: true }))];
   }, [g]);
-  const [needs, setNeeds] = useState(true);
-  const [daysN, setDaysN] = useState(settings.defaultReplyDays);
+  const [needs, setNeeds] = useState(true); // a reminder always has a last time to reply
+  const [daysN, setDaysN] = useState(remind ? 3 : settings.defaultReplyDays);
   const [off, setOff] = useState<string[]>([]); // addresses unticked by hand; a party with an agent: both are ticked
   const [extra, setExtra] = useState("");
   const [cc, setCc] = useState("");
@@ -152,7 +169,7 @@ function Compose({ c, settings, office, onClose }: { c: Case; settings: CaseSett
   const [edited, setEdited] = useState<{ subject?: string; body?: string }>({});
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
-  const label = kind === "other" ? title.trim() || "مراسلة" : CORR_KINDS.find(([k]) => k === kind)?.[1] ?? "";
+  const label = remind ? "تذكير" : kind === "other" ? title.trim() || "مراسلة" : CORR_KINDS.find(([k]) => k === kind)?.[1] ?? "";
 
   const pickParty = (id: string) => {
     setPartyId(id);
@@ -173,13 +190,15 @@ function Compose({ c, settings, office, onClose }: { c: Case; settings: CaseSett
   const viaLawyer = g.length > 0 && g.every((x) => how(x) === "lawyer");
   const due = needs ? new Date(new Date(todayStr() + "T00:00:00Z").getTime() + daysN * 86400000).toISOString().slice(0, 10) : null;
   const virtual = { id: "", party_id: partyId, addressee: null, letter_date: todayStr(), days: daysN, due, questions: [], ref_id: null, sent_at: null, reply_type: null, reply_date: null, reply_note: null, kind, title, needs_reply: needs } as QLetter;
-  const autoBody = p ? corrMailText(c, virtual, label, office, groupAddr(g, how), attachmentLines(files, LETTER_WORD[kind] ?? label, "")) : "";
-  const subject = edited.subject ?? `${label} في الدعوى رقم ${caseRef(c)}`;
+  const autoBody = p ? corrMailText(c, virtual, label, office, groupAddr(g, how), attachmentLines(files, remind ? corrLabel(remind) : LETTER_WORD[kind] ?? label, ""), remind) : "";
+  const subject = edited.subject ?? (remind ? `تذكير: ${corrLabel(remind)} في الدعوى رقم ${caseRef(c)}` : `${label} في الدعوى رقم ${caseRef(c)}`);
   const body = edited.body ?? autoBody;
   const toList = () => [...new Set([...chosen.map((r) => r.email), ...extra.split(/[,;،\s]+/).map((x) => x.trim()).filter(Boolean)])];
   const check = () => (!p ? "اختر الطرف." : kind === "other" && !title.trim() ? "اكتب نوع المراسلة." : "");
   const record = () =>
-    recordSent(c.id, { kind, title: label, partyId, letterDate: todayStr(), needsReply: needs, days: daysN, sendTo: viaLawyer ? "lawyer" : "party", files: files.filter((f) => f.on).map((f) => f.name) });
+    remind
+      ? recordReminder(c.id, { letterId: remind.id, days: daysN, sendTo: viaLawyer ? "lawyer" : "party", files: files.filter((f) => f.on).map((f) => f.name) })
+      : recordSent(c.id, { kind, title: label, partyId, letterDate: todayStr(), needsReply: needs, days: daysN, sendTo: viaLawyer ? "lawyer" : "party", files: files.filter((f) => f.on).map((f) => f.name) });
 
   async function download() {
     const e = check() || (!toList().length ? "اكتب بريد المرسل إليه." : "");
@@ -207,8 +226,14 @@ function Compose({ c, settings, office, onClose }: { c: Case; settings: CaseSett
   }
 
   return (
-    <Modal title="مراسلة جديدة" onClose={onClose} width="max-w-3xl">
+    <Modal title={remind ? `تذكير بالرد: ${corrLabel(remind)}` : "مراسلة جديدة"} onClose={onClose} width="max-w-3xl">
+      {remind && (
+        <p className="mb-3 rounded-lg bg-red-50 p-3 text-sm text-red-900">
+          انتهت مهلة الرد على {corrLabel(remind)} المرسل {fmtD((remind.sent_at ?? "").slice(0, 10) || remind.letter_date)}{remind.due ? ` (المهلة ${fmtD(remind.due)})` : ""}. يُرسل تذكير كتابي بمهلة أخيرة، ويُسجَّل تحت المراسلة الأصلية، وتتبع التنبيهات المهلة الجديدة.
+        </p>
+      )}
       <div className="grid gap-3 sm:grid-cols-2">
+        {!remind && (
         <Field label="نوع المراسلة">
           <select value={kind} onChange={(e) => pickKind(e.target.value as CorrKind)} className={inputCls}>
             {CORR_KINDS.map(([k, l]) => (
@@ -216,8 +241,9 @@ function Compose({ c, settings, office, onClose }: { c: Case; settings: CaseSett
             ))}
           </select>
         </Field>
+        )}
         <Field label="إلى">
-          <select value={partyId} onChange={(e) => pickParty(e.target.value)} className={inputCls}>
+          <select value={partyId} disabled={!!remind} onChange={(e) => pickParty(e.target.value)} className={inputCls}>
             {groups.map((x) => (
               <option key={x[0].id} value={x[0].id}>{x.length === 1 ? `${pRole(x[0])}: ${x[0].name}` : `${rolesOf(x)} (معاً): ${x.map((y) => y.name).join("، ")}`}</option>
             ))}
@@ -228,13 +254,15 @@ function Compose({ c, settings, office, onClose }: { c: Case; settings: CaseSett
             <input value={title} onChange={(e) => { setTitle(e.target.value); setEdited({}); }} placeholder="مثال: إخطار بتغيير موعد المعاينة" className={inputCls} />
           </Field>
         )}
+        {!remind && (
         <Field label="ينتظر رداً؟">
           <label className="mt-2 flex items-center gap-2 text-sm">
             <input type="checkbox" checked={needs} onChange={(e) => { setNeeds(e.target.checked); setEdited({}); }} /> نعم، بمهلة رد
           </label>
         </Field>
+        )}
         {needs && (
-          <Field label="مهلة الرد (أيام)">
+          <Field label={remind ? "المهلة الأخيرة (أيام)" : "مهلة الرد (أيام)"}>
             <input type="number" min={1} max={60} value={daysN} onChange={(e) => { setDaysN(Math.max(1, Number(e.target.value) || 1)); setEdited({}); }} className={inputCls} />
           </Field>
         )}
@@ -265,7 +293,7 @@ function Compose({ c, settings, office, onClose }: { c: Case; settings: CaseSett
         <span className="text-muted">النص {edited.body == null ? "(يتغيّر تلقائياً حسب النوع والطرف والمرفقات)" : ""}</span>
         <textarea rows={12} value={body} onChange={(e) => setEdited({ ...edited, body: e.target.value })} className={inputCls + " leading-7"} />
       </label>
-      <MailFiles caseId={c.id} letterId={tempId} letterName={`${LETTER_WORD[kind] ?? label}${p ? " - " + p.name.split(" ").slice(0, 3).join(" ") : ""}`} files={files} setFiles={setFiles} judgmentOn={kind === "questions" || kind === "start" || kind === "docs_request"} />
+      <MailFiles caseId={c.id} letterId={tempId} letterName={`${LETTER_WORD[kind] ?? label}${p ? " - " + p.name.split(" ").slice(0, 3).join(" ") : ""}`} files={files} setFiles={setFiles} judgmentOn={!remind && (kind === "questions" || kind === "start" || kind === "docs_request")} />
       {err && <p className="mt-2 text-sm text-red-700">{err}</p>}
       <div className="mt-4 flex flex-wrap gap-2">
         <SendNow
