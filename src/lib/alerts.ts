@@ -87,7 +87,8 @@ export function caseAlerts(c: Case, letters: QLetter[], snoozes: Snooze[] = []):
   }
 
   // report deadline
-  if (c.deadline) {
+  // only while no hearing is listed: once hearings exist, the alerts follow the latest one
+  if (c.deadline && !hearings.length) {
     const dd = dayDiff(c.deadline);
     if (dd <= AL_RULES.DL_DAYS)
       add("dl", dd <= 3 ? "red" : "amber", dd < 0 ? `مضت جلسة إيداع التقرير منذ ${days(dd)}` : `جلسة إيداع التقرير ${dd === 0 ? "اليوم" : `بعد ${days(dd)}`}`, "case", "فتح الدعوى");

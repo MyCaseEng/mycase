@@ -73,50 +73,28 @@ export async function createCase(_: Res, f: FormData): Promise<Res> {
   redirect(`/cases/${data.id}`);
 }
 
-// «جلسة إيداع التقرير» is one field: it keeps the hearing «لتقديم التقرير» in the hearings list on its date.
-// A later date is a postponement: the earlier hearing stays in the list, marked «أُجّلت إلى …» (it no longer
-// counts as the next hearing), and the hearing on the new date is marked «مؤجّلة من …». An earlier date is a
-// correction: the same hearing moves. A hearing already on the new date is used, never duplicated.
+// «جلسة إيداع التقرير الأصلية» is the date set in the preliminary judgment; it stays fixed. It puts the hearing
+// «لتقديم التقرير» in the hearings list once; changing the field corrects that same hearing. Postponements are
+// added in «✎ الجلسات» (the earlier report hearing is then marked «أُجّلت إلى …»).
 const REPORT_NOTE = "لتقديم التقرير";
 const dotted = (d: string) => d.replace(/-/g, ".");
 async function syncReportHearing(supabase: Awaited<ReturnType<typeof createClient>>, officeId: string, caseId: string, before: string | null, after: string | null) {
   if (!after) return;
   const { data } = await supabase.from("events").select("id, date, note").eq("case_id", caseId).eq("type", "جلسة");
-  const evs = (data ?? []).filter((e) => !isPostponed(e));
-  const isMine = (e: { note: string | null }) => (e.note ?? "").startsWith(REPORT_NOTE);
+  const evs = data ?? [];
   const there = evs.find((e) => e.date === after);
-  // saved without a change: nothing to do, unless the hearing of that date is missing from the list
-  if (after === before && there) return;
-  if (after === before) before = null;
-  // the hearing this field kept until now: on the earlier date, or else the report hearing still to come
-  const old =
-    (before ? evs.find((e) => e.date === before && isMine(e)) ?? evs.find((e) => e.date === before) : undefined) ??
-    evs.filter((e) => isMine(e) && e.date !== after && e.date >= todayStr()).sort((x, y) => y.date.localeCompare(x.date))[0];
-  if (old && old.id !== there?.id) {
-    if (old.date < after) {
-      await supabase.from("events").update({ note: `${REPORT_NOTE} — أُجّلت إلى ${dotted(after)}` }).eq("id", old.id);
-      const note = `${REPORT_NOTE} — مؤجّلة من ${dotted(old.date)}`;
-      if (there) await supabase.from("events").update({ note: there.note && !isMine(there) ? there.note : note }).eq("id", there.id);
-      else await supabase.from("events").insert({ case_id: caseId, office_id: officeId, type: "جلسة", date: after, note });
-      await log("تأجيل جلسة إيداع التقرير", caseId, null, { name: `${dotted(old.date)} ← ${dotted(after)}` });
-      return;
-    }
-    // an earlier date corrects a mistake: the same hearing moves
-    if (!there) {
-      await supabase.from("events").update({ date: after, note: old.note || REPORT_NOTE }).eq("id", old.id);
-      return;
-    }
-  }
   if (there) {
     if (!there.note) await supabase.from("events").update({ note: REPORT_NOTE }).eq("id", there.id);
     return;
   }
-  await supabase.from("events").insert({ case_id: caseId, office_id: officeId, type: "جلسة", date: after, note: REPORT_NOTE });
+  const old = before && before !== after ? evs.find((e) => e.date === before && (e.note ?? "").startsWith(REPORT_NOTE)) : undefined;
+  if (old) await supabase.from("events").update({ date: after }).eq("id", old.id);
+  else if (before !== after || !evs.some((e) => (e.note ?? "").startsWith(REPORT_NOTE)))
+    await supabase.from("events").insert({ case_id: caseId, office_id: officeId, type: "جلسة", date: after, note: REPORT_NOTE });
 }
 
-// A hearing added or removed in «✎ الجلسات» keeps «جلسة إيداع التقرير» in step: a new report hearing after
-// earlier ones is a postponement (the earlier ones are marked «أُجّلت إلى …»), and the field always holds the
-// latest report hearing, so the data card, the hearings list and the alerts show one date.
+// A report hearing added in «✎ الجلسات» after earlier ones is a postponement: the earlier ones are marked
+// «أُجّلت إلى …». «جلسة إيداع التقرير الأصلية» does not change; the alerts follow the latest hearing.
 async function hearingsChanged(supabase: Awaited<ReturnType<typeof createClient>>, caseId: string, added: string | null) {
   const { data } = await supabase.from("events").select("id, date, note").eq("case_id", caseId).eq("type", "جلسة");
   const evs = (data ?? []).filter((e) => !isPostponed(e));
@@ -130,9 +108,6 @@ async function hearingsChanged(supabase: Awaited<ReturnType<typeof createClient>
       await supabase.from("events").update({ note: from ? `${REPORT_NOTE} — مؤجّلة من ${dotted(from.date)}` : REPORT_NOTE }).eq("id", neu.id);
     if (from) await log("تأجيل جلسة إيداع التقرير", caseId, null, { name: `${dotted(from.date)} ← ${dotted(neu.date)}` });
   }
-  const { data: again } = await supabase.from("events").select("date, note").eq("case_id", caseId).eq("type", "جلسة");
-  const latest = (again ?? []).filter((e) => !isPostponed(e) && (e.note ?? "").startsWith(REPORT_NOTE)).map((e) => e.date).sort().at(-1);
-  if (latest) await supabase.from("cases").update({ deadline: latest }).eq("id", caseId);
 }
 
 export async function updateCase(id: string, _: Res, f: FormData): Promise<Res> {

@@ -9,7 +9,7 @@ import { applyImportToCase, sourceFileUrl } from "../actions";
 
 const LABELS: Record<string, string> = {
   case_no: "رقم الدعوى", case_type: "نوع الدعوى", authority: "الجهة", circuit: "الدائرة", judge: "القاضي", secretary: "أمين السر",
-  mission: "رقم المأمورية", received: "تاريخ الورود", prelim_date: "تاريخ الحكم التمهيدي", deadline: "جلسة إيداع التقرير",
+  mission: "رقم المأمورية", received: "تاريخ الورود", prelim_date: "تاريخ الحكم التمهيدي", deadline: "جلسة إيداع التقرير الأصلية",
   deposit_ordered: "الأمانة المقررة", claim_value: "قيمة المطالبة", project_value: "قيمة المشروع",
 };
 const norm = (n: string) => n.replace(/[ً-ْـ]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/\s+/g, " ").trim();

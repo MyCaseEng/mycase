@@ -157,7 +157,7 @@ function DataPanel({ c, canWrite }: { c: Case; canWrite: boolean }) {
           {rows([
             ["تاريخ الورود", c.received && fmtD(c.received)],
             ["الحكم التمهيدي", c.prelim_date && fmtD(c.prelim_date)],
-            ["جلسة إيداع التقرير", c.deadline && `${fmtD(c.deadline)} (${inDays(c.deadline)})`],
+            ["جلسة إيداع التقرير الأصلية", c.deadline && fmtD(c.deadline)],
           ])}
         </div>
         <div>
