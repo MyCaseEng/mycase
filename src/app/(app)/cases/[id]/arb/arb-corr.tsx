@@ -290,6 +290,9 @@ function Compose({ c, a, items, office, onClose }: { c: Case; a: ArbCase; items:
             {r.label} <span dir="ltr" className="text-muted">{r.email}</span>
           </label>
         ))}
+        {invited.filter((p) => p.lawyer && !p.lawyer_email).map((p) => (
+          <p key={p.id + "nl"} className="text-amber-700">لـ{p.name} وكيل ({p.lawyer}) دون بريد مسجّل: أضفه ليصله ما يُرسل للطرف.</p>
+        ))}
         {!rc.length && <p className="text-amber-700">لا يوجد بريد مسجّل لهذا الطرف ولا لوكيله. أضفه من «الأطراف»، أو اكتبه أدناه.</p>}
         <input dir="ltr" value={extra} onChange={(e) => setExtra(e.target.value)} placeholder="بريد آخر (افصل بفاصلة)" className={inputCls} />
       </MailHead>

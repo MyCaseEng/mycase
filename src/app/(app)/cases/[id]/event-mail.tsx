@@ -76,6 +76,9 @@ export default function EventMail({ c, e, office, onClose, arb, record }: { c: C
             {r.label} <span dir="ltr" className="text-muted">{r.email}</span>
           </label>
         ))}
+        {invited.filter((p) => p.lawyer && !p.lawyer_email).map((p) => (
+          <p key={p.id + "nl"} className="text-amber-700">لـ{p.name} وكيل ({p.lawyer}) دون بريد مسجّل: أضفه ليصله ما يُرسل للطرف.</p>
+        ))}
         {!rc.length && <p className="text-amber-700">لا يوجد بريد مسجّل للأطراف المدعوّين ولا لوكلائهم. أضفه من {arb ? "أطراف التحكيم" : "بيانات الدعوى"}، أو اكتبه أدناه.</p>}
         <input dir="ltr" value={extra} onChange={(ev) => setExtra(ev.target.value)} placeholder="بريد آخر (افصل بفاصلة)" className={inputCls} />
       </MailHead>

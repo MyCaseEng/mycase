@@ -145,7 +145,8 @@ function Compose({ c, settings, office, onClose }: { c: Case; settings: CaseSett
 
   function initialSel(x?: Party) {
     if (!x) return [];
-    return x.email ? ["p"] : x.lawyer_email ? ["l"] : [];
+    // a party with an agent (a lawyer): everything goes to the party and to the agent
+    return [...(x.email ? ["p"] : []), ...(x.lawyer_email ? ["l"] : [])];
   }
   const pickParty = (id: string) => {
     setPartyId(id);
@@ -241,6 +242,7 @@ function Compose({ c, settings, office, onClose }: { c: Case; settings: CaseSett
             وكيله: {p.lawyer ?? ""} <span dir="ltr" className="text-muted">{p.lawyer_email}</span>
           </label>
         )}
+        {p?.lawyer && !p.lawyer_email && <p className="text-amber-700">لهذا الطرف وكيل ({p.lawyer}) دون بريد مسجّل: أضفه من بيانات الدعوى ليصله ما يُرسل للطرف.</p>}
         {p && !p.email && !p.lawyer_email && <p className="text-amber-700">لا يوجد بريد مسجّل لهذا الطرف ولا لوكيله. أضفه من بيانات الدعوى أو اكتبه أدناه.</p>}
         <input dir="ltr" value={extra} onChange={(e) => setExtra(e.target.value)} placeholder="بريد آخر (افصل بفاصلة)" className={inputCls} />
       </MailHead>
