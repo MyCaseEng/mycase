@@ -1,6 +1,6 @@
 import { getCtx } from "@/lib/office";
 import { listCases, sideOf, isDelivered } from "@/lib/cases";
-import { normCaseNo, normRole } from "@/lib/format";
+import { normCaseNo, normRole, isPostponed } from "@/lib/format";
 import ScheduleView, { type Item } from "./view";
 
 // All meetings and inspections across the office's cases (hearings are listed too, as a separate filter,
@@ -9,7 +9,7 @@ export default async function SchedulePage() {
   const ctx = await getCtx();
   const cases = await listCases(ctx.officeId, ctx.mode);
   const items: Item[] = cases.flatMap((c) =>
-    c.events.map((e) => {
+    c.events.filter((e) => !isPostponed(e)).map((e) => {
       const p1 = sideOf(c, 1)[0], p2 = sideOf(c, 2)[0];
       const who = e.invited === "1" ? p1 : e.invited === "2" ? p2 : null;
       return {

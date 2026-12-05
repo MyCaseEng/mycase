@@ -1,7 +1,7 @@
 // "Important alerts" on the home page: one short line per issue, red (overdue) before amber (coming).
 // Each alert goes away by itself once the work is done. Pure function: same input → same alerts.
 import type { Case, QLetter } from "@/lib/cases";
-import { dayDiff, days, fmtD, todayStr, money } from "@/lib/format";
+import { dayDiff, days, fmtD, todayStr, money, isPostponed } from "@/lib/format";
 
 export const HOME_RULES = { REPORT_DAYS: 4, DEPOSIT_DAYS: 7, STALE_DAYS: 5, NEW_WINDOW: 60 };
 
@@ -16,7 +16,8 @@ export function homeAlerts(c: Case, letters: QLetter[], lastActivity?: string): 
   const out: HomeAlert[] = [];
   const pname = (id: string | null) => c.parties.find((p) => p.id === id)?.name ?? "الطرف";
   const hearings = c.events.filter((e) => e.type === "جلسة").sort((a, b) => a.date.localeCompare(b.date));
-  const next = hearings.find((h) => h.date >= t);
+  const latest = hearings.filter((h) => !isPostponed(h)).at(-1);
+  const next = latest && latest.date >= t ? latest : undefined;
   const visits = c.events.filter((e) => e.type !== "جلسة");
 
   // 1 + 7. report due: from 4 days before the next hearing (or the report deadline when no hearing is set)

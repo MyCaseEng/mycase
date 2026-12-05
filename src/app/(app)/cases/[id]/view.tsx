@@ -17,7 +17,7 @@ import { UpdateFromPdf, SourceFileLink } from "./update-pdf";
 import { OFFICE_PLACE, sideLabel, type OfficeInfo, type ProcRow } from "@/lib/docs";
 import type { Alert } from "@/lib/alerts";
 import { AlertLine } from "@/components/alerts-ui";
-import { fmtD, inDays, dayDiff, days, money, normCaseNo, normRole, srcOf, srcLabel, todayStr, ROLES1, ROLES2, ROLES3 } from "@/lib/format";
+import { fmtD, inDays, dayDiff, days, money, normCaseNo, normRole, srcOf, srcLabel, todayStr, isPostponed, ROLES1, ROLES2, ROLES3 } from "@/lib/format";
 import { Field, Modal, Msg, inputCls } from "@/components/ui";
 import Confirm2 from "@/components/confirm2";
 import CaseFields from "../case-fields";
@@ -92,7 +92,8 @@ function DataPanel({ c, canWrite }: { c: Case; canWrite: boolean }) {
   const side = (s: 1 | 2 | 3) => c.parties.filter((p) => p.side === s).sort((a, b) => a.sort - b.sort);
   const src = srcOf(c);
   const hearings = c.events.filter((e) => e.type === "جلسة").sort((a, b) => a.date.localeCompare(b.date));
-  const next = hearings.find((h) => h.date >= todayStr());
+  const latest = hearings.filter((h) => !isPostponed(h)).at(-1);
+  const next = latest && latest.date >= todayStr() ? latest : undefined;
   const last = hearings.at(-1);
   const rows = (r: [string, React.ReactNode][]) =>
     r.filter(([, v]) => v !== null && v !== "" && v !== "—").map(([k, v]) => (
@@ -171,19 +172,9 @@ function DataPanel({ c, canWrite }: { c: Case; canWrite: boolean }) {
       {c.due_note && <div className="mt-4 rounded-xl bg-background p-3 text-sm leading-7">{c.due_note}</div>}
 
       <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-line pt-4">
-        <span className="text-sm text-muted">الجلسة القادمة:</span>
-        {next ? (
-          <span className={`font-semibold ${dayDiff(next.date) <= 7 ? "text-red-700" : ""}`}>
-            {fmtD(next.date)} ({inDays(next.date)}){next.note ? ` · ${next.note}` : ""}
-          </span>
-        ) : last ? (
-          <span>
-            <span className="text-muted line-through">{fmtD(last.date)}</span>{" "}
-            <span className="text-sm text-amber-700">مضى عليها {days(dayDiff(last.date))} — سجّل الجلسة التالية</span>
-          </span>
-        ) : (
-          <span className="text-muted">لا توجد جلسة مسجّلة</span>
-        )}
+        <span className="text-sm text-muted">الجلسات:</span>
+        {!next && last && <span className="text-sm text-amber-700">مضى على آخر جلسة {days(dayDiff(last.date))} — سجّل الجلسة التالية</span>}
+        {!hearings.length && <span className="text-muted">لا توجد جلسة مسجّلة</span>}
         {canWrite && (
           <button onClick={() => setHear(true)} className={btn}>
             ✎ الجلسات
@@ -196,6 +187,21 @@ function DataPanel({ c, canWrite }: { c: Case; canWrite: boolean }) {
           </button>
         )}
       </div>
+      {hearings.length > 0 && (
+        <ul className="mt-2 divide-y divide-line rounded-lg border border-line">
+          {[...hearings].reverse().map((h) => {
+            const isNext = h.id === next?.id;
+            const off = h.date < todayStr() || isPostponed(h);
+            return (
+              <li key={h.id} className={`flex flex-wrap items-center gap-3 px-3 py-2 text-sm ${isNext ? "bg-background" : ""}`}>
+                <b className={off ? "text-muted line-through" : isNext && dayDiff(h.date) <= 7 ? "text-red-700" : ""}>{fmtD(h.date)}</b>
+                {isNext && <span className="rounded-full bg-ink px-2 py-0.5 text-xs text-white">القادمة · {inDays(h.date)}</span>}
+                <span className="flex-1 text-muted">{h.note}</span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
 
       {edit && <EditCaseModal c={c} onClose={() => setEdit(false)} />}
       {party && <PartyModal caseId={c.id} p={party === "new" ? null : party} onClose={() => setParty(null)} />}
@@ -355,9 +361,9 @@ function HearingsModal({ c, hearings, onClose }: { c: Case; hearings: Ev[]; onCl
     <Modal title="جلسات الدعوى" onClose={onClose}>
       <p className="mb-3 text-sm text-muted">الخبير لا يحضر الجلسة؛ تاريخها للتنبيه بقرب موعد تسليم التقرير أو تجهيز كتاب تأجيل.</p>
       <ul className="mb-4 divide-y divide-line rounded-lg border border-line">
-        {hearings.map((h) => (
+        {[...hearings].reverse().map((h) => (
           <li key={h.id} className="flex items-center gap-3 px-3 py-2 text-sm">
-            <b className={h.date < todayStr() ? "text-muted line-through" : ""}>{fmtD(h.date)}</b>
+            <b className={h.date < todayStr() || isPostponed(h) ? "text-muted line-through" : ""}>{fmtD(h.date)}</b>
             <span className="flex-1 text-muted">{h.note}</span>
             <Confirm2 label="حذف" confirmLabel="تأكيد" onConfirm={() => start(() => deleteEvent(c.id, h.id))} />
           </li>

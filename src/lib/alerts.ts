@@ -1,7 +1,7 @@
 // Alert rules, ported from the prototype. Pure functions: same input → same alerts, on server or client.
 import type { Case, QLetter } from "@/lib/cases";
 import { corrLabel } from "@/lib/corr";
-import { dayDiff, days, fmtD, todayStr, money } from "@/lib/format";
+import { dayDiff, days, fmtD, todayStr, money, isPostponed } from "@/lib/format";
 
 export const AL_RULES = { DEP_AMBER: 5, DEP_RED: 14, RECENT: 60, Q_AFTER: 2, Q_RED: 5, SCHED_AFTER: 7, SCHED_RED: 14, HEAR_DAYS: 14, DL_DAYS: 14 };
 
@@ -74,7 +74,8 @@ export function caseAlerts(c: Case, letters: QLetter[], snoozes: Snooze[] = []):
 
   // hearings
   const hearings = c.events.filter((e) => e.type === "جلسة").sort((a, b) => a.date.localeCompare(b.date));
-  const next = hearings.find((h) => h.date >= t);
+  const latest = hearings.filter((h) => !isPostponed(h)).at(-1);
+  const next = latest && latest.date >= t ? latest : undefined;
   if (next) {
     const dd = dayDiff(next.date);
     if (dd <= AL_RULES.HEAR_DAYS)

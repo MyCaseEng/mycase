@@ -88,3 +88,6 @@ export const srcOf = (c: Parameters<typeof detectSrc>[0] & { assign_src?: string
 
 export const money = (n?: number | null) => (n == null ? "—" : `${Number(n).toLocaleString("en-US")} ر.ق`);
 export const CATS = ["محكمة", "تحكيم", "خاص", "وساطة", "نيابة"];
+
+// a hearing postponed by «جلسة إيداع التقرير»: kept in the list as history, never the next hearing
+export const isPostponed = (e: { note?: string | null }) => (e.note ?? "").includes("أُجّلت إلى");

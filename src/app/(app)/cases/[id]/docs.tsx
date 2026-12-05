@@ -6,7 +6,7 @@ import { caseDocs, LETTERS, sideLabel, type DocItem, type LetterKey, type Office
 import { courtForm, documentsForm, minutesForm, questionsForm, reportForm, startForm, type Filled } from "@/lib/forms";
 import { currencyOf } from "@/lib/countries";
 import DocEditor, { type EditorJob } from "../doc-editor";
-import { fmtD, srcOf, todayStr, caseRef } from "@/lib/format";
+import { fmtD, srcOf, todayStr, caseRef, isPostponed } from "@/lib/format";
 import { Modal, inputCls } from "@/components/ui";
 import { logDoc } from "../doc-actions";
 import { issueRef } from "../../refs/actions";
@@ -92,8 +92,8 @@ export default function DocsPanel({ c, letters, refs, prefix, office, procRows, 
 function LetterModal({ c, k, office, letters, procRows, nums, onClose, onNext }: { c: Case; k: LetterKey; office: OfficeInfo; letters: QLetter[]; procRows: ProcRow[]; nums?: Map<string, number>; onClose: () => void; onNext: (j: EditorJob) => void }) {
   const L = LETTERS[k];
   const kind = k === "deposit" ? "deposit" : k === "both" ? "both" : "postpone";
-  const hearings = c.events.filter((e) => e.type === "جلسة").map((e) => e.date).sort();
-  const nextH = hearings.find((d) => d >= todayStr()) ?? "";
+  const hearings = c.events.filter((e) => e.type === "جلسة" && !isPostponed(e)).map((e) => e.date).sort();
+  const nextH = hearings.at(-1) && hearings.at(-1)! >= todayStr() ? hearings.at(-1)! : "";
   const needH = kind !== "deposit", needA = kind !== "postpone";
   const cur = currencyOf(office.country);
   const [o, setO] = useState({ date: todayStr(), hearing: nextH, period: "", amount: "", payer: sideLabel(c, 1), reason: "", reasonDep: "", reasons: "" });

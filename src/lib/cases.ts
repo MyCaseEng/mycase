@@ -1,6 +1,6 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
-import { todayStr } from "@/lib/format";
+import { todayStr, isPostponed } from "@/lib/format";
 
 export type Party = {
   id: string;
@@ -135,7 +135,11 @@ export async function listNotes(caseId: string) {
 export const isDelivered = (c: Pick<Case, "report_date" | "status">) => !!c.report_date || c.status === "تم التسليم";
 export const hearingsOf = (c: Pick<Case, "events">) =>
   c.events.filter((e) => e.type === "جلسة").sort((a, b) => a.date.localeCompare(b.date));
-export const nextHearing = (c: Pick<Case, "events">) => hearingsOf(c).find((h) => h.date >= todayStr()) ?? null;
+// alerts and «القادمة» always follow the latest hearing in the list (a postponed one excluded)
+export const nextHearing = (c: Pick<Case, "events">) => {
+  const h = hearingsOf(c).filter((x) => !isPostponed(x)).at(-1);
+  return h && h.date >= todayStr() ? h : null;
+};
 export const lastHearing = (c: Pick<Case, "events">) => hearingsOf(c).at(-1) ?? null;
 export const sideOf = (c: Pick<Case, "parties">, s: 1 | 2 | 3) =>
   c.parties.filter((p) => p.side === s).sort((a, b) => a.sort - b.sort);
