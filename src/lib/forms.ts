@@ -8,7 +8,7 @@ import { caseRef, fmtD, normRole, todayStr } from "@/lib/format";
 import { countryName, currencyOf, themeOf } from "@/lib/countries";
 import { signLine, specialtyOf } from "@/lib/specialties";
 import { showRef } from "@/lib/refs";
-import { groupOf, pRole } from "@/lib/parties";
+import { groupOf, pRole, rolesOf } from "@/lib/parties";
 
 export const FORM_KINDS: [kind: string, label: string][] = [
   ["start", "إخطار الأطراف باستلام التكليف وبدء المأمورية"],
@@ -120,6 +120,13 @@ export function corrOpening(kind: string, c: Case) {
   }
 }
 
+// «المطلوب ضده / خالد ثروت»; parties of one side together, by their numbered roles; both sides → «طرفي الدعوى»
+function meetWith(c: Case, ps: Party[]) {
+  const sides = [...new Set(ps.map((p) => p.side))].filter((s) => s !== 3);
+  if (!ps.length || sides.length > 1) return "طرفي الدعوى";
+  return ps.length === 1 ? `${pRole(ps[0])} / ${ps[0].name}` : `${rolesOf(ps)} / ${ps.map((p) => p.name).join("، ")}`;
+}
+
 // 03 / 04 — minutes of a meeting or an inspection
 export function minutesForm(c: Case, e: Ev | undefined, office: OfficeInfo, ref: string, parties?: Party[], kindOf?: "meeting" | "inspection"): Filled {
   const kind = kindOf ?? (e?.type === "معاينة" ? "inspection" : "meeting");
@@ -132,6 +139,8 @@ export function minutesForm(c: Case, e: Ev | undefined, office: OfficeInfo, ref:
     vars: {
       ...common(c, office, ref, e?.date),
       MEET_NO: n > 0 ? String(n) : D,
+      // with whom the meeting is held: «المطلوب ضده / خالد ثروت», or «طرفي الدعوى» when all are invited
+      WITH: meetWith(c, ps),
       DAY: e?.date ? dayName(e.date) : D,
       EV_DATE: e?.date ? fmtD(e.date) : D,
       TIME: or(arTime(e?.time)),

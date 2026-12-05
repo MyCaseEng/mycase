@@ -50,6 +50,7 @@ const LABELS: Record<string, string> = {
   DUE: "آخر موعد للرد",
   CONTACT_LINE: "وسيلة التواصل",
   MEET_NO: "رقم المحضر",
+  WITH: "مع من الاجتماع",
   PLACE: "المكان",
   TIME: "الوقت",
   TOPIC: "الموضوع",
