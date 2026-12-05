@@ -75,7 +75,7 @@ function Row({ c, l, partyName, partyRole, canWrite, onEdit }: { c: Case; l: QLe
   const b = (on: boolean) => `rounded-lg px-3 py-1.5 text-sm font-semibold ${on ? "bg-ink hover:bg-ink-hover text-white" : "border border-line hover:bg-background"}`;
   return (
     <div className="@container rounded-xl border border-line p-3">
-      <div className="grid items-center gap-3 @3xl:grid-cols-[1.4fr_1fr_1fr_auto]">
+      <div className="grid items-center gap-3 @3xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_15rem]">
         <div>
           <div className="text-xs text-muted">{ev ? "المدعوون" : partyRole}</div>
           <div className="font-semibold">{partyName}</div>
@@ -89,7 +89,7 @@ function Row({ c, l, partyName, partyRole, canWrite, onEdit }: { c: Case; l: QLe
           {reply && l.due ? `${fmtD(l.due)} · ${status}` : status}
         </div>
         {canWrite && (
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center justify-end gap-1.5">
             {ev ? (
               <span className="text-xs text-muted">أُرسل من «المواعيد»</span>
             ) : (

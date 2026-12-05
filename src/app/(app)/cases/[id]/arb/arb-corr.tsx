@@ -85,9 +85,9 @@ function Row({ c, n, canWrite, onEdit }: { c: Case; n: ArbItem; canWrite: boolea
       : `أُرسلت ${fmtD(n.d1)}`;
   const b = (on: boolean) => `rounded-lg px-3 py-1.5 text-sm font-semibold ${on ? "bg-ink text-white hover:bg-ink-hover" : "border border-line hover:bg-background"}`;
   return (
-    <div className="rounded-xl border border-line p-3">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <div className="min-w-44 flex-1">
+    <div className="@container rounded-xl border border-line p-3">
+      <div className="grid items-center gap-3 @3xl:grid-cols-[minmax(0,1fr)_13rem_15rem]">
+        <div>
           <div className="text-xs font-semibold text-brand">{kindLabel(k)}</div>
           <div className="font-semibold">{labelOf(n)}</div>
           <div className="text-xs text-muted">
@@ -98,7 +98,7 @@ function Row({ c, n, canWrite, onEdit }: { c: Case; n: ArbItem; canWrite: boolea
         </div>
         <span className={`text-sm ${late ? "font-semibold text-red-700" : !sent ? "text-amber-800" : n.done_at || !reply ? "text-emerald-700" : ""}`}>{status}</span>
         {canWrite && (
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center justify-end gap-1.5">
             {!sent && (
               <button disabled={pending} onClick={() => set({}, { sent: true })} className={b(false)}>
                 تم الإرسال
