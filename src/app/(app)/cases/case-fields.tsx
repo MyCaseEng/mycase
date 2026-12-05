@@ -62,10 +62,6 @@ export default function CaseFields({ c }: { c?: Partial<Case> }) {
           <input type="date" name="deadline" defaultValue={c?.deadline ?? ""} className={inputCls} />
           <span className="mt-1 block text-xs text-muted">{c?.deadline ? "عند التأجيل غيّر التاريخ هنا، أو أضف الجلسة الجديدة من «✎ الجلسات»: تبقى السابقة في القائمة مشطوبة «أُجّلت إلى …»." : "تُضاف إلى الجلسات تلقائياً: «لتقديم التقرير»."}</span>
         </Field>
-        <label className="block sm:col-span-3">
-          <span className="text-sm text-muted">المهلة كما وردت في الحكم</span>
-          <textarea name="due_note" rows={2} defaultValue={c?.due_note ?? ""} className={inputCls} />
-        </label>
       </fieldset>
 
       <fieldset className="grid gap-3 sm:grid-cols-3">

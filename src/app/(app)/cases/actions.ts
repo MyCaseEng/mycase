@@ -40,7 +40,8 @@ function caseFields(f: FormData) {
     received: s(f, "received"),
     prelim_date: s(f, "prelim_date"),
     deadline: s(f, "deadline"),
-    due_note: s(f, "due_note"),
+    // the judgment's wording of the period is no longer shown or asked for; it is kept as it was
+    ...(f.has("due_note") ? { due_note: s(f, "due_note") } : {}),
     deposit_ordered: n(f, "deposit_ordered"),
     claim_value: n(f, "claim_value"),
     project_value: n(f, "project_value"),

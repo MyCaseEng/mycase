@@ -157,6 +157,7 @@ function DataPanel({ c, canWrite }: { c: Case; canWrite: boolean }) {
           {rows([
             ["تاريخ الورود", c.received && fmtD(c.received)],
             ["الحكم التمهيدي", c.prelim_date && fmtD(c.prelim_date)],
+            ["جلسة إيداع التقرير", c.deadline && `${fmtD(c.deadline)} (${inDays(c.deadline)})`],
           ])}
         </div>
         <div>
@@ -168,8 +169,7 @@ function DataPanel({ c, canWrite }: { c: Case; canWrite: boolean }) {
           ])}
         </div>
       </div>
-      {c.due_note && <div className="mt-4 rounded-xl bg-background p-3 text-sm leading-7"><span className="text-muted">المهلة كما وردت في الحكم: </span>{c.due_note}</div>}
-
+      
       <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-line pt-4">
         <span className="text-sm text-muted">الجلسات:</span>
         {!next && last && <span className="text-sm text-amber-700">مضى على آخر جلسة {days(dayDiff(last.date))} — سجّل الجلسة التالية</span>}
