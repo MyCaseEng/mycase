@@ -73,27 +73,35 @@ export async function createCase(_: Res, f: FormData): Promise<Res> {
 }
 
 // «جلسة إيداع التقرير» is one field: it keeps the hearing «لتقديم التقرير» in the hearings list on its date.
-// When it moves (a postponement), the earlier hearing stays in the list, marked postponed, and a new one is added.
+// When the date changes, the same hearing moves to the new date (no second hearing); a later date is a
+// postponement, written on the hearing («مؤجّلة من …») and in the activity log.
 const REPORT_NOTE = "لتقديم التقرير";
+const dotted = (d: string) => d.replace(/-/g, ".");
 async function syncReportHearing(supabase: Awaited<ReturnType<typeof createClient>>, officeId: string, caseId: string, before: string | null, after: string | null) {
   if (!after || after === before) return;
-  const { data: evs } = await supabase.from("events").select("id, date, note").eq("case_id", caseId).eq("type", "جلسة");
-  const mine = (evs ?? []).filter((e) => (e.note ?? "").startsWith(REPORT_NOTE) && !(e.note ?? "").includes("أُجّلت"));
-  if (mine.some((e) => e.date === after)) return;
-  const old = mine.find((e) => e.date === before);
-  if (old && before && before < after) {
-    // a postponement: the earlier hearing is kept as history
-    await supabase.from("events").update({ note: `${REPORT_NOTE} — أُجّلت إلى ${after.replace(/-/g, ".")}` }).eq("id", old.id);
-    await log("تأجيل جلسة إيداع التقرير", caseId, null, { name: `${before.replace(/-/g, ".")} ← ${after.replace(/-/g, ".")}` });
-  } else if (old) {
-    // a correction of the date (earlier, or a typing mistake): the same hearing moves
-    await supabase.from("events").update({ date: after }).eq("id", old.id);
+  const { data } = await supabase.from("events").select("id, date, note").eq("case_id", caseId).eq("type", "جلسة");
+  const evs = data ?? [];
+  const isMine = (e: { note: string | null }) => (e.note ?? "").startsWith(REPORT_NOTE);
+  // already a hearing on the new date: it takes the role, without a duplicate
+  const there = evs.find((e) => e.date === after);
+  if (there) {
+    if (!there.note) await supabase.from("events").update({ note: REPORT_NOTE }).eq("id", there.id);
     return;
   }
-  // the hearing typed by hand on the same day takes the role, without a duplicate
-  const same = (evs ?? []).find((e) => e.date === after);
-  if (same) {
-    if (!same.note) await supabase.from("events").update({ note: REPORT_NOTE }).eq("id", same.id);
+  // the hearing of the earlier date (made by this field, or typed by hand on that day) moves to the new date
+  const old = before ? evs.find((e) => e.date === before && isMine(e)) ?? evs.find((e) => e.date === before) : undefined;
+  if (old && before) {
+    const later = before < after;
+    if (later && before < todayStr()) {
+      // the earlier hearing has already taken place (postponed at the hearing): it stays as history
+      await supabase.from("events").update({ note: `${old.note || REPORT_NOTE} — أُجّلت إلى ${dotted(after)}` }).eq("id", old.id);
+      await supabase.from("events").insert({ case_id: caseId, office_id: officeId, type: "جلسة", date: after, note: `${REPORT_NOTE} — مؤجّلة من ${dotted(before)}` });
+      await log("تأجيل جلسة إيداع التقرير", caseId, null, { name: `${dotted(before)} ← ${dotted(after)}` });
+      return;
+    }
+    const note = later ? `${REPORT_NOTE} — مؤجّلة من ${dotted(before)}` : isMine(old) ? old.note : old.note || REPORT_NOTE;
+    await supabase.from("events").update({ date: after, note }).eq("id", old.id);
+    if (later) await log("تأجيل جلسة إيداع التقرير", caseId, null, { name: `${dotted(before)} ← ${dotted(after)}` });
     return;
   }
   await supabase.from("events").insert({ case_id: caseId, office_id: officeId, type: "جلسة", date: after, note: REPORT_NOTE });
