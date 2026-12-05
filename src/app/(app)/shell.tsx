@@ -50,14 +50,14 @@ export default function Shell({
     <div className="flex min-h-dvh flex-col" style={theme}>
       {letterhead}
       <header className="sticky top-0 z-30 border-b border-line bg-white">
-        <div className="mx-auto flex max-w-[1560px] items-center gap-4 px-4 lg:px-8">
-          <button onClick={() => setOpen(true)} aria-label="القائمة" className="my-2 rounded-lg border border-line px-2.5 py-1 text-lg xl:hidden">
+        <div className="mx-auto flex max-w-[1680px] items-center gap-4 px-4 lg:px-8">
+          <button onClick={() => setOpen(true)} aria-label="القائمة" className="my-2 rounded-lg border border-line px-2.5 py-1 text-lg min-[1600px]:hidden">
             ☰
           </button>
-          <div className="hidden min-w-0 flex-1 justify-center xl:flex">
+          <div className="hidden min-w-0 flex-1 justify-center min-[1600px]:flex">
             <Nav horizontal owner={owner} mode={mode} activities={activities} />
           </div>
-          <div className="ms-auto flex items-center gap-2 xl:ms-0">
+          <div className="ms-auto flex shrink-0 items-center gap-2 min-[1600px]:ms-0">
             {activities.length > 1 && <ModeSwitch mode={mode} />}
             <SupportButton />
             {bell}
@@ -66,7 +66,7 @@ export default function Shell({
         </div>
       </header>
       {open && (
-        <div className="fixed inset-0 z-40 xl:hidden" onClick={() => setOpen(false)}>
+        <div className="fixed inset-0 z-40 min-[1600px]:hidden" onClick={() => setOpen(false)}>
           <div className="absolute inset-0 bg-black/30" />
           <aside className="absolute inset-y-0 right-0 flex w-64 flex-col gap-5 bg-white p-4 shadow-xl" onClick={(e) => e.stopPropagation()}>
             {logo}

@@ -68,7 +68,7 @@ export default function Nav({ onNavigate, horizontal, owner, mode, activities = 
               width="18"
               height="18"
               aria-hidden="true"
-              className={`flex-none ${active ? "" : "opacity-85"} ${horizontal ? "hidden 2xl:block" : ""}`}
+              className={`flex-none ${active ? "" : "opacity-85"} ${horizontal ? "hidden" : ""}`}
             >
               <g fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                 {ICON[it.href]}
