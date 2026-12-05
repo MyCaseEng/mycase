@@ -89,7 +89,7 @@ export function caseAlerts(c: Case, letters: QLetter[], snoozes: Snooze[] = []):
   if (c.deadline) {
     const dd = dayDiff(c.deadline);
     if (dd <= AL_RULES.DL_DAYS)
-      add("dl", dd <= 3 ? "red" : "amber", dd < 0 ? `تجاوز الموعد النهائي للتقرير بـ ${days(dd)}` : `الموعد النهائي للتقرير ${dd === 0 ? "اليوم" : `بعد ${days(dd)}`}`, "case", "فتح الدعوى");
+      add("dl", dd <= 3 ? "red" : "amber", dd < 0 ? `مضت جلسة إيداع التقرير منذ ${days(dd)}` : `جلسة إيداع التقرير ${dd === 0 ? "اليوم" : `بعد ${days(dd)}`}`, "case", "فتح الدعوى");
   }
 
   // missing contact emails

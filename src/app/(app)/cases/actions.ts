@@ -66,17 +66,47 @@ export async function createCase(_: Res, f: FormData): Promise<Res> {
       parties.map((p, i) => ({ ...p, role: normRole(p.role), side: roleSide(p.role), case_id: data.id, office_id: ctx.officeId, sort: i }))
     );
   await addToDirectory(supabase, ctx.officeId, parties);
+  await syncReportHearing(supabase, ctx.officeId, data.id, null, (fields.deadline as string | null) ?? null);
   await log("إنشاء دعوى", data.id, caseRef(fields) || parties.map((p) => p.name).join(" ضد "));
   revalidatePath("/cases");
   redirect(`/cases/${data.id}`);
+}
+
+// «جلسة إيداع التقرير» is one field: it keeps the hearing «لتقديم التقرير» in the hearings list on its date.
+// When it moves (a postponement), the earlier hearing stays in the list, marked postponed, and a new one is added.
+const REPORT_NOTE = "لتقديم التقرير";
+async function syncReportHearing(supabase: Awaited<ReturnType<typeof createClient>>, officeId: string, caseId: string, before: string | null, after: string | null) {
+  if (!after || after === before) return;
+  const { data: evs } = await supabase.from("events").select("id, date, note").eq("case_id", caseId).eq("type", "جلسة");
+  const mine = (evs ?? []).filter((e) => (e.note ?? "").startsWith(REPORT_NOTE) && !(e.note ?? "").includes("أُجّلت"));
+  if (mine.some((e) => e.date === after)) return;
+  const old = mine.find((e) => e.date === before);
+  if (old && before && before < after) {
+    // a postponement: the earlier hearing is kept as history
+    await supabase.from("events").update({ note: `${REPORT_NOTE} — أُجّلت إلى ${after.replace(/-/g, ".")}` }).eq("id", old.id);
+    await log("تأجيل جلسة إيداع التقرير", caseId, null, { name: `${before.replace(/-/g, ".")} ← ${after.replace(/-/g, ".")}` });
+  } else if (old) {
+    // a correction of the date (earlier, or a typing mistake): the same hearing moves
+    await supabase.from("events").update({ date: after }).eq("id", old.id);
+    return;
+  }
+  // the hearing typed by hand on the same day takes the role, without a duplicate
+  const same = (evs ?? []).find((e) => e.date === after);
+  if (same) {
+    if (!same.note) await supabase.from("events").update({ note: REPORT_NOTE }).eq("id", same.id);
+    return;
+  }
+  await supabase.from("events").insert({ case_id: caseId, office_id: officeId, type: "جلسة", date: after, note: REPORT_NOTE });
 }
 
 export async function updateCase(id: string, _: Res, f: FormData): Promise<Res> {
   const ctx = await getCtx();
   const supabase = await createClient();
   const fields = caseFields(f);
+  const { data: prev } = await supabase.from("cases").select("deadline").eq("id", id).eq("office_id", ctx.officeId).maybeSingle();
   const { error } = await supabase.from("cases").update(fields).eq("id", id).eq("office_id", ctx.officeId);
   if (error) return err(error);
+  await syncReportHearing(supabase, ctx.officeId, id, prev?.deadline ?? null, (fields.deadline as string | null) ?? null);
   await log("تعديل بيانات الدعوى", id, caseRef(fields));
   revalidatePath(`/cases/${id}`);
   revalidatePath("/cases");
@@ -258,6 +288,7 @@ export async function createImportedCase(_: Res, f: FormData): Promise<Res> {
   if (sessions.length)
     await supabase.from("events").insert(sessions.filter((x) => x.date).map((x) => ({ case_id: data.id, office_id: ctx.officeId, type: "جلسة", date: x.date, note: x.note || null })));
   await addToDirectory(supabase, ctx.officeId, parties);
+  await syncReportHearing(supabase, ctx.officeId, data.id, null, (fields.deadline as string | null) ?? null);
   await log("إنشاء دعوى من PDF", data.id, caseRef(fields) || parties.map((p) => p.name).slice(0, 2).join(" ضد "));
   revalidatePath("/cases");
   redirect(`/cases/${data.id}`);
@@ -277,6 +308,7 @@ export async function applyImportToCase(
   const allowed = ["case_no", "case_type", "authority", "circuit", "judge", "secretary", "mission", "received", "prelim_date", "deadline", "due_note", "deposit_ordered", "claim_value", "project_value"];
   const clean = Object.fromEntries(Object.entries(patch).filter(([k]) => allowed.includes(k)));
   if (sourceFile) clean.source_file = sourceFile;
+  const { data: prev } = await supabase.from("cases").select("deadline").eq("id", caseId).eq("office_id", ctx.officeId).maybeSingle();
   if (Object.keys(clean).length) {
     const { error } = await supabase.from("cases").update(clean).eq("id", caseId).eq("office_id", ctx.officeId);
     if (error) return err(error);
@@ -292,6 +324,7 @@ export async function applyImportToCase(
   if (sessions.length)
     await supabase.from("events").insert(sessions.map((x) => ({ case_id: caseId, office_id: ctx.officeId, type: "جلسة", date: x.date, note: x.note || null })));
   await addToDirectory(supabase, ctx.officeId, parties);
+  if (typeof clean.deadline === "string") await syncReportHearing(supabase, ctx.officeId, caseId, prev?.deadline ?? null, clean.deadline);
   await log("تحديث الدعوى من PDF", caseId, null, { name: `${Object.keys(clean).length} حقل · ${parties.length} طرف · ${sessions.length} جلسة` });
   revalidatePath(`/cases/${caseId}`);
   revalidatePath("/cases");

@@ -58,8 +58,9 @@ export default function CaseFields({ c }: { c?: Partial<Case> }) {
         <Field label="تاريخ الحكم التمهيدي">
           <input type="date" name="prelim_date" defaultValue={c?.prelim_date ?? ""} className={inputCls} />
         </Field>
-        <Field label="الموعد النهائي للتقرير">
+        <Field label="جلسة إيداع التقرير">
           <input type="date" name="deadline" defaultValue={c?.deadline ?? ""} className={inputCls} />
+          <span className="mt-1 block text-xs text-muted">{c?.deadline ? "عند التأجيل غيّر التاريخ هنا: تبقى الجلسة السابقة في سجل الجلسات «أُجّلت»." : "تُضاف إلى الجلسات تلقائياً: «لتقديم التقرير»."}</span>
         </Field>
         <label className="block sm:col-span-3">
           <span className="text-sm text-muted">المهلة كما وردت في الحكم</span>
