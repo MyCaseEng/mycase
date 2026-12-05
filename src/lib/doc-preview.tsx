@@ -204,7 +204,7 @@ function renderTable(t: Element, ctx: Ctx): ReactNode {
   );
 }
 
-export type Preview = { node: ReactNode; paras: Map<number, Para>; editable: boolean; page: { w: number; padT: number; padR: number; padB: number; padL: number } };
+export type Preview = { node: ReactNode; paras: Map<number, Para>; editable: boolean; page: { w: number; h: number; padT: number; padR: number; padB: number; padL: number } };
 
 export function renderPreview(
   documentXml: string,
@@ -226,6 +226,7 @@ export function renderPreview(
   const pgSz = kid(sect, "pgSz"), mar = kid(sect, "pgMar");
   const page = {
     w: tw(attr(pgSz, "w")) || 794,
+    h: tw(attr(pgSz, "h")) || 1123,
     padT: tw(attr(mar, "top")) || 72,
     padB: tw(attr(mar, "bottom")) || 72,
     padR: tw(attr(mar, "right")) || 72,

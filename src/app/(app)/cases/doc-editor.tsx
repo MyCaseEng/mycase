@@ -410,9 +410,10 @@ export default function DocEditor({ job, onClose }: { job: EditorJob; onClose: (
                     className="relative bg-white text-[#222] shadow-md"
                     style={{
                       width: preview.page.w,
-                      minHeight: preview.page.w * 1.414,
+                      minHeight: preview.page.h,
                       zoom,
-                      padding: `${preview.page.padT}px ${preview.page.padR}px ${preview.page.padB}px ${preview.page.padL}px`,
+                      // on the office paper the footer sits at the foot of the page, as in Word: room is kept for it
+                      padding: `${preview.page.padT}px ${preview.page.padR}px ${preview.page.padB + (paper ? 80 : 0)}px ${preview.page.padL}px`,
                       fontFamily: "Arial, 'IBM Plex Sans Arabic', sans-serif",
                       fontSize: 16,
                       backgroundImage: xml?.wm ? `url(${xml.wm})` : undefined,
@@ -430,7 +431,7 @@ export default function DocEditor({ job, onClose }: { job: EditorJob; onClose: (
                     )}
                     {preview.node}
                     {paper && paper.foot.length > 0 && (
-                      <div className="mt-6 border-t border-[#ccc] pt-2 text-center text-[11px] leading-5 text-[#777]" dir="ltr">
+                      <div className="absolute inset-x-0 bottom-0 mx-auto border-t border-[#ccc] pt-2 text-center text-[11px] leading-5 text-[#777]" dir="ltr" style={{ marginInline: preview.page.padL, marginBottom: Math.max(24, preview.page.padB / 2) }}>
                         {paper.foot.map((l, i) => <div key={i}>{l}</div>)}
                       </div>
                     )}
