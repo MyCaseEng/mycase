@@ -32,6 +32,7 @@ export default function EventMail({ c, e, office, onClose, arb, record }: { c: C
   const [edited, setEdited] = useState(false);
   const [err, setErr] = useState("");
   const [copied, setCopied] = useState("");
+  const [drafted, setDrafted] = useState(false);
 
   // the greeting follows the chosen recipients: a lawyer who is chosen alone is addressed as the party's agent
   const chosen = rc.filter((r) => sel.includes(r.key));
@@ -52,8 +53,8 @@ export default function EventMail({ c, e, office, onClose, arb, record }: { c: C
     if (!to.length) return setErr("اختر مرسلاً إليه واحداً على الأقل، أو اكتب بريداً إضافياً.");
     const eml = buildEml(to, cc.trim(), subj, text);
     saveBlob(safeName(`${e.type} ${c.case_no ?? ""} ${e.date}`) + ".eml", new Blob([eml], { type: "message/rfc822" }));
-    void keep();
-    onClose();
+    // not sent yet: the appointment turns «أُرسل» once the user confirms he sent it from Outlook
+    setDrafted(true);
   }
   async function copy(t: string, ok: string) {
     try {
@@ -99,7 +100,7 @@ export default function EventMail({ c, e, office, onClose, arb, record }: { c: C
         <button onClick={download} className="rounded-lg bg-ink px-5 py-2 font-semibold text-white hover:bg-ink-hover">
           تنزيل مسودة Outlook
         </button>
-        <a href={mailto} className="rounded-lg border border-line px-4 py-2 hover:border-brand">
+        <a href={mailto} onClick={() => setDrafted(true)} className="rounded-lg border border-line px-4 py-2 hover:border-brand">
           فتح ببرنامج البريد
         </a>
         <button onClick={() => copy(toList().join("; "), "نُسخت الإيميلات")} className="rounded-lg border border-line px-4 py-2 hover:border-brand">
@@ -109,6 +110,14 @@ export default function EventMail({ c, e, office, onClose, arb, record }: { c: C
           نسخ النص
         </button>
       </div>
+      {drafted && (
+        <div className="mt-3 flex flex-wrap items-center gap-3 rounded-lg bg-background p-3 text-sm">
+          <span className="flex-1">بعد أن ترسله من برنامج البريد، سجّله هنا ليتحوّل الموعد إلى «أُرسل».</span>
+          <button onClick={() => { void keep(); onClose(); }} className="rounded-lg bg-emerald-700 px-4 py-1.5 font-semibold text-white hover:bg-emerald-800">
+            ✓ أرسلته — سجّل الإرسال
+          </button>
+        </div>
+      )}
       <p className="mt-2 text-xs text-muted">«إرسال الآن» يرسل مباشرة من بريد المكتب المربوط. «تنزيل مسودة Outlook» ينزّل ملفاً تفتحه فيظهر في Outlook رسالةً جاهزة، وأنت من يضغط «إرسال». «فتح ببرنامج البريد» أسرع لكنه قد يقصّ النص العربي الطويل.</p>
     </Modal>
   );

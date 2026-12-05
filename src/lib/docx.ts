@@ -230,7 +230,10 @@ export function buildEml(to: string[], cc: string, subject: string, body: string
   const html = mailHtml(body);
   const wrap = (b: string) => b.replace(/.{1,76}/g, "$&\r\n");
   const B = "----=_mycase_" + Date.now().toString(36);
-  const head = [draft ? "X-Unsent: 1" : null, from ? "From: " + from : null, "To: " + to.join(", "), cc ? "Cc: " + cc : null, `Subject: =?UTF-8?B?${b64utf8(subject)}?=`, "MIME-Version: 1.0", `Content-Type: multipart/mixed; boundary="${B}"`, ""].filter((x) => x !== null) as string[];
+  // a sent message carries its own Date and Message-ID (on the sender's domain): mail filters distrust messages without them
+  const dom = from?.match(/@([^>\s]+)/)?.[1];
+  const sent = !draft ? ["Date: " + new Date().toUTCString().replace("GMT", "+0000"), dom ? `Message-ID: <${Date.now().toString(36)}.${Math.random().toString(36).slice(2, 12)}@${dom}>` : null] : [];
+  const head = [draft ? "X-Unsent: 1" : null, ...sent, from ? "From: " + from : null, "To: " + to.join(", "), cc ? "Cc: " + cc : null, `Subject: =?UTF-8?B?${b64utf8(subject)}?=`, "MIME-Version: 1.0", `Content-Type: multipart/mixed; boundary="${B}"`, ""].filter((x) => x !== null) as string[];
   // plain text + HTML as alternatives: an HTML-only message looks like spam to mail filters
   const A = B + "_alt";
   const parts = [

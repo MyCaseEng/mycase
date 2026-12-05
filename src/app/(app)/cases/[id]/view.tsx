@@ -54,7 +54,7 @@ export default function CaseView({ officeId, c, members, notes, letters, corr, a
       <MoneyPanel c={c} officeId={officeId} canWrite={canWrite} />
       <DocsPanel c={c} letters={letters} refs={refs} prefix={settings.refPrefix} office={office} procRows={procRows} nums={nums} canWrite={canWrite} replyDays={settings.defaultReplyDays} qTemplate={Object.values(settings.qTemplates)[0] ?? []} />
       <QuestionsPanel c={c} letters={corr} refs={refs} settings={settings} office={office} canWrite={canWrite} />
-      <EventsPanel c={c} canWrite={canWrite} office={office} />
+      <EventsPanel c={c} canWrite={canWrite} office={office} corr={corr} />
       <BundlePanel c={c} letters={letters} office={office} officeId={officeId} bundle={bundle} canWrite={canWrite} />
       <ArchivePanel c={c} refs={refs} members={members} prefix={settings.refPrefix} canWrite={canWrite} />
       <TeamPanel c={c} members={members} canWrite={canAssign} />
@@ -385,11 +385,14 @@ function HearingsModal({ c, hearings, onClose }: { c: Case; hearings: Ev[]; onCl
 }
 
 /* ---------------- المواعيد (اجتماعات ومعاينات) ---------------- */
-function EventsPanel({ c, canWrite, office }: { c: Case; canWrite: boolean; office: OfficeInfo }) {
+function EventsPanel({ c, canWrite, office, corr }: { c: Case; canWrite: boolean; office: OfficeInfo; corr: QLetter[] }) {
   const [open, setOpen] = useState<Ev | "new" | null>(null);
   const [mail, setMail] = useState<Ev | null>(null);
   const evs = c.events.filter((e) => e.type !== "جلسة").sort((a, b) => (a.date + (a.time ?? "")).localeCompare(b.date + (b.time ?? "")));
   const who = (v: string) => (v === "1" ? inviteLabel(c, 1) : v === "2" ? inviteLabel(c, 2) : "كل الأطراف");
+  // sent: the email of this appointment, with its current date, is in the correspondence register
+  // (a changed date makes it «غير مُرسل» again, since the parties have the old one)
+  const sentOn = (e: Ev) => corr.find((l) => l.event_id === e.id && l.sent_at && l.title === `${e.type} ${e.date.replace(/-/g, ".")}`)?.sent_at?.slice(0, 10);
   return (
     <section id="events" className={`${panel} scroll-mt-4`}>
       <div className="mb-3 flex items-center gap-3">
@@ -412,6 +415,7 @@ function EventsPanel({ c, canWrite, office }: { c: Case; canWrite: boolean; offi
                 <th className="py-1 font-medium">الوقت</th>
                 <th className="py-1 font-medium">المكان</th>
                 <th className="py-1 font-medium">المدعوون</th>
+                <th className="py-1 font-medium">الإيميل</th>
                 <th />
               </tr>
             </thead>
@@ -432,6 +436,15 @@ function EventsPanel({ c, canWrite, office }: { c: Case; canWrite: boolean; offi
                     )}
                   </td>
                   <td className="py-2">{who(e.invited)}</td>
+                  <td className="whitespace-nowrap py-2">
+                    {sentOn(e) ? (
+                      <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-800">✓ أُرسل {fmtD(sentOn(e)!)}</span>
+                    ) : e.date < todayStr() ? (
+                      <span className="text-xs text-muted">لم يُسجَّل إرسال</span>
+                    ) : (
+                      <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-700">● غير مُرسل</span>
+                    )}
+                  </td>
                   <td className="whitespace-nowrap py-2 text-left">
                     <button onClick={() => setMail(e)} title="إيميل الموعد للأطراف" className="me-3 rounded-md border border-line px-2 py-0.5 text-xs hover:border-brand">
                       ✉ إيميل
