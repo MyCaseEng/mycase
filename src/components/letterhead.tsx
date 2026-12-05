@@ -5,7 +5,7 @@ import { LogoMark, Wordmark } from "@/components/logo";
 const MEDAL =
   "flex size-[62px] items-center justify-center rounded-full bg-brand-soft ring-1 ring-gold/50 ring-offset-4 ring-offset-white md:size-[110px]";
 
-// The office header: basmala and the verse are fixed; office name, expert and country come from the office.
+// The office header: basmala and the verse are fixed; the office name and country come from the office.
 export default function Letterhead({
   officeName,
   expertName,
@@ -18,10 +18,8 @@ export default function Letterhead({
   specialty: string;
 }) {
   const code = validCountry(country);
-  let lead = officeName;
-  let person = expertName;
-  if (expertName && officeName.includes(expertName)) lead = officeName.replace(expertName, "").trim();
-  else if (!expertName) person = "";
+  // the office name alone (the expert's name, when it is not part of it, belongs to the documents, not the header)
+  const title = officeName.trim() || expertName;
   return (
     <div className="border-b border-line bg-white">
       {/* Platform logo at the far right, the office (expertise) medal at the far left, the letterhead text in between. */}
@@ -46,13 +44,7 @@ export default function Letterhead({
           <b className="size-[9px] flex-none rotate-45 border-[1.5px] border-gold" />
           <i className="h-px flex-1 bg-[linear-gradient(90deg,transparent,var(--gold),transparent)]" />
         </div>
-        {(lead || person) && (
-          <div className="font-display text-[15.5px] font-semibold md:text-lg">
-            {lead}
-            {lead && person && <span className="mx-1.5 hidden text-gold md:inline">·</span>}
-            {person && <span className="block md:inline">{person}</span>}
-          </div>
-        )}
+        {title && <div className="font-display text-[15.5px] font-semibold md:text-lg">{title}</div>}
         <div className="mt-1.5 flex items-center justify-center gap-2 font-display text-[13.5px] font-medium text-muted">
           <span>{countryName(code)}</span>
           {/* a small rectangular flag to the left of the country name */}
