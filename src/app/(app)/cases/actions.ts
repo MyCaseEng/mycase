@@ -113,6 +113,27 @@ async function syncReportHearing(supabase: Awaited<ReturnType<typeof createClien
   await supabase.from("events").insert({ case_id: caseId, office_id: officeId, type: "جلسة", date: after, note: REPORT_NOTE });
 }
 
+// A hearing added or removed in «✎ الجلسات» keeps «جلسة إيداع التقرير» in step: a new report hearing after
+// earlier ones is a postponement (the earlier ones are marked «أُجّلت إلى …»), and the field always holds the
+// latest report hearing, so the data card, the hearings list and the alerts show one date.
+async function hearingsChanged(supabase: Awaited<ReturnType<typeof createClient>>, caseId: string, added: string | null) {
+  const { data } = await supabase.from("events").select("id, date, note").eq("case_id", caseId).eq("type", "جلسة");
+  const evs = (data ?? []).filter((e) => !isPostponed(e));
+  const isMine = (e: { note: string | null }) => !e.note || e.note.startsWith(REPORT_NOTE);
+  const neu = added ? evs.find((e) => e.date === added) : undefined;
+  if (neu && isMine(neu)) {
+    const earlier = evs.filter((e) => e.id !== neu.id && e.date < neu.date && (e.note ?? "").startsWith(REPORT_NOTE));
+    for (const e of earlier) await supabase.from("events").update({ note: `${REPORT_NOTE} — أُجّلت إلى ${dotted(neu.date)}` }).eq("id", e.id);
+    const from = earlier.sort((x, y) => y.date.localeCompare(x.date))[0];
+    if (!neu.note || neu.note === REPORT_NOTE)
+      await supabase.from("events").update({ note: from ? `${REPORT_NOTE} — مؤجّلة من ${dotted(from.date)}` : REPORT_NOTE }).eq("id", neu.id);
+    if (from) await log("تأجيل جلسة إيداع التقرير", caseId, null, { name: `${dotted(from.date)} ← ${dotted(neu.date)}` });
+  }
+  const { data: again } = await supabase.from("events").select("date, note").eq("case_id", caseId).eq("type", "جلسة");
+  const latest = (again ?? []).filter((e) => !isPostponed(e) && (e.note ?? "").startsWith(REPORT_NOTE)).map((e) => e.date).sort().at(-1);
+  if (latest) await supabase.from("cases").update({ deadline: latest }).eq("id", caseId);
+}
+
 export async function updateCase(id: string, _: Res, f: FormData): Promise<Res> {
   const ctx = await getCtx();
   const supabase = await createClient();
@@ -195,6 +216,7 @@ export async function saveEvent(caseId: string, eventId: string | null, _: Res, 
   }
   if (error) return err(error);
   await log(eventId ? `تعديل ${row.type}` : `إضافة ${row.type}`, caseId, null, { date: row.date });
+  if (row.type === "جلسة") await hearingsChanged(supabase, caseId, eventId ? null : row.date);
   revalidatePath(`/cases/${caseId}`);
   revalidatePath("/cases");
   return { ok: true, text: "حُفظ." };
@@ -205,6 +227,7 @@ export async function deleteEvent(caseId: string, eventId: string) {
   const supabase = await createClient();
   await supabase.from("events").delete().eq("id", eventId).eq("office_id", ctx.officeId);
   await log("حذف موعد", caseId, null);
+  await hearingsChanged(supabase, caseId, null);
   revalidatePath(`/cases/${caseId}`);
   revalidatePath("/cases");
 }
