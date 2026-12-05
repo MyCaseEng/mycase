@@ -5,6 +5,7 @@ import { FORM_KINDS } from "@/lib/forms";
 import { ARB_FORM_KINDS, professionOf } from "@/lib/arb-forms";
 import { SRCS } from "@/lib/format";
 import TemplateRow from "./template-row";
+import LetterheadRow from "./letterhead-row";
 import RefPatternField from "./ref-pattern";
 import { DEFAULT_PATTERN, DEFAULT_ARB_PATTERN } from "@/lib/refs";
 import SaveForm from "@/components/save-form";
@@ -251,6 +252,14 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
         <p className="text-xs text-muted">لمستندات ملفات التحكيم. تسلسلها مستقل عن الخبرة، ويبدأ من 001 مع كل سنة جديدة. الأرقام الصادرة سابقاً تبقى كما صدرت.</p>
       </SaveForm>
       )}
+      {(tab === "templates" || tab === "arb_templates") && (() => {
+        const l = (wordTpls ?? []).find((x) => x.kind === "letterhead" && !x.assign_src);
+        // one file uploaded in place of three forms or more is the office paper, not a form
+        const byName = new Map<string, number>();
+        (wordTpls ?? []).filter((x) => x.kind !== "letterhead" && x.file_name).forEach((x) => byName.set(x.file_name!, (byName.get(x.file_name!) ?? 0) + 1));
+        const legacy = l ? 0 : Math.max(0, ...[...byName.values()].filter((n) => n >= 3));
+        return <LetterheadRow item={l ? { fileName: l.file_name, updatedAt: l.updated_at } : null} isAdmin={isAdmin} legacy={legacy} />;
+      })()}
       {tab === "templates" && (
       <section className="space-y-3 rounded-xl border border-line bg-white p-5">
         <h2 className="font-semibold">نماذج الخبير (قوالب Word)</h2>

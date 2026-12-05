@@ -6,13 +6,17 @@ import { getCtx } from "@/lib/office";
 
 // The office template for a kind: the one for this assigning body if uploaded, else the general one.
 // The office's own uploaded template for this kind (or for this assigning body); otherwise the platform's standard form.
-export async function getTemplate(kind: string, src: string | null): Promise<{ b64: string } | { standard: true }> {
+// letterhead: the office's own paper («ورق المكتب الرسمي»), wrapped around the standard form when there is no own template
+export async function getTemplate(kind: string, src: string | null): Promise<{ b64: string; letterhead?: string } | { standard: true; letterhead?: string }> {
   const ctx = await getCtx();
   const supabase = await createClient();
-  const { data } = await supabase.from("templates").select("assign_src, content").eq("office_id", ctx.officeId).eq("kind", kind);
-  const pick = (data ?? []).find((t) => src && t.assign_src === src) ?? (data ?? []).find((t) => !t.assign_src);
-  if (!pick?.content) return { standard: true };
-  return { b64: pick.content };
+  const { data } = await supabase.from("templates").select("kind, assign_src, content").eq("office_id", ctx.officeId).in("kind", [kind, "letterhead"]);
+  const mine = (data ?? []).filter((t) => t.kind === kind);
+  const lh = (data ?? []).filter((t) => t.kind === "letterhead");
+  const letterhead = ((src ? lh.find((t) => t.assign_src === src) : undefined) ?? lh.find((t) => !t.assign_src))?.content ?? undefined;
+  const pick = mine.find((t) => src && t.assign_src === src) ?? mine.find((t) => !t.assign_src);
+  if (!pick?.content) return { standard: true, letterhead };
+  return { b64: pick.content, letterhead };
 }
 
 export async function logDoc(caseId: string, action: string, detail: string) {

@@ -148,7 +148,7 @@ export function buildDocx(src: DocEntry[], vars: Record<string, string>, o: Fill
   const media: Record<string, Uint8Array> = {};
   const ents = src.map((en) => {
     if (/^word\/media\//i.test(en.name)) {
-      const data = o.png && /\.png$/i.test(en.name) && !/watermark/i.test(en.name) ? o.png : en.data;
+      const data = o.png && /\.png$/i.test(en.name) && !/watermark|\/lh-/i.test(en.name) ? o.png : en.data;
       media[en.name] = data;
       return { name: en.name, data };
     }

@@ -6,6 +6,7 @@ import { buildDocx, saveBlob, safeName, templateKeys, type FillOpts } from "@/li
 import { renderPreview, MISS0, MISS1, DELETED, type Para } from "@/lib/doc-preview";
 import { showRef } from "@/lib/refs";
 import { loadForm, type LoadedForm } from "./form-loader";
+import { letterheadArt, letterheadText } from "@/lib/letterhead";
 
 export type EditorJob = {
   title: string;
@@ -165,7 +166,7 @@ export default function DocEditor({ job, onClose }: { job: EditorJob; onClose: (
   };
 
   // the preview: the same filling as the Word file, with the missing values marked and removed paragraphs kept as stubs
-  const [xml, setXml] = useState<{ doc: string; numbering?: string; img?: string; wm?: string } | null>(null);
+  const [xml, setXml] = useState<{ doc: string; numbering?: string; img?: string; wm?: string; band?: string } | null>(null);
   const urls = useRef<string[]>([]);
   useEffect(() => {
     if (!form) return;
@@ -187,8 +188,10 @@ export default function DocEditor({ job, onClose }: { job: EditorJob; onClose: (
       setXml({
         doc: out.parts["word/document.xml"] ?? "",
         numbering: out.parts["word/numbering.xml"],
-        img: url(mediaNames.find((n) => !/watermark/i.test(n) && /\.(png|jpe?g)$/i.test(n))),
-        wm: url(mediaNames.find((n) => /watermark/i.test(n))),
+        img: url(mediaNames.find((n) => !/watermark|\/lh-/i.test(n) && /\.(png|jpe?g)$/i.test(n))),
+        // on the office paper its own watermark and header band stand in for the platform's
+        wm: url(form.paper ? letterheadArt(form.ents).wm : mediaNames.find((n) => /watermark/i.test(n))),
+        band: form.paper ? url(letterheadArt(form.ents).banner) : undefined,
       });
     }, 120);
     return () => clearTimeout(t);
@@ -197,6 +200,7 @@ export default function DocEditor({ job, onClose }: { job: EditorJob; onClose: (
   useEffect(() => () => urls.current.forEach((u) => URL.revokeObjectURL(u)), []);
 
   const edited = useMemo(() => new Set(Object.keys(edits).map(Number)), [edits]);
+  const paper = useMemo(() => (form?.paper ? letterheadText(form.ents) : null), [form]);
   const preview = useMemo(
     () => (xml ? renderPreview(xml.doc, { numbering: xml.numbering, img: xml.img, sel: sel?.i ?? null, edited, onPick: (p) => setSel(p) }) : null),
     [xml, sel, edited]
@@ -417,7 +421,19 @@ export default function DocEditor({ job, onClose }: { job: EditorJob; onClose: (
                       backgroundSize: "62%",
                     }}
                   >
+                    {paper && (
+                      <div className="mb-4 text-center text-[13px] leading-6 text-[#555]">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        {xml?.band && <img src={xml.band} alt="ترويسة المكتب" className="mx-auto w-full" />}
+                        {paper.head.map((l, i) => <div key={i}>{l}</div>)}
+                      </div>
+                    )}
                     {preview.node}
+                    {paper && paper.foot.length > 0 && (
+                      <div className="mt-6 border-t border-[#ccc] pt-2 text-center text-[11px] leading-5 text-[#777]" dir="ltr">
+                        {paper.foot.map((l, i) => <div key={i}>{l}</div>)}
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
