@@ -4,6 +4,7 @@ import { addToDirectory } from "@/lib/directory";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getCtx } from "@/lib/office";
+import { notify, caseName } from "@/lib/notify";
 import { caseRef, normCaseNo, normCaseType, roleSide, normRole, todayStr, isPostponed } from "@/lib/format";
 
 export type Res = { ok: boolean; text: string } | null;
@@ -220,10 +221,12 @@ export async function deleteEvent(caseId: string, eventId: string) {
 
 // the case's administration and communication team: staff who follow the case for the expert.
 // The expert does the expertise himself; how the chosen staff share the work is up to him.
-export async function setTeam(caseId: string, staff: string[]): Promise<Res> {
+// secretary: in an arbitration file, the staff member named the tribunal's secretary (when it changed)
+export async function setTeam(caseId: string, staff: string[], secretary?: string | null): Promise<Res> {
   const ctx = await getCtx();
   if (ctx.role !== "admin" && ctx.role !== "manager") return { ok: false, text: "تعيين الفريق للخبير ومدير المكتب فقط." };
   const supabase = await createClient();
+  const { data: before } = await supabase.from("case_team").select("user_id").eq("case_id", caseId).eq("office_id", ctx.officeId);
   const { error } = await supabase.from("case_team").delete().eq("case_id", caseId).eq("office_id", ctx.officeId);
   if (error) return err(error);
   const rows = [...new Set(staff)].map((u) => ({ case_id: caseId, office_id: ctx.officeId, user_id: u, duty: "coordinator" }));
@@ -232,8 +235,20 @@ export async function setTeam(caseId: string, staff: string[]): Promise<Res> {
     if (e2) return err(e2);
   }
   await log("تعديل فريق الدعوى", caseId, null);
+  // those added or taken off hear of it (the bell)
+  const was = new Set((before ?? []).map((x) => x.user_id as string));
+  const now = new Set(staff);
+  const added = [...now].filter((u) => !was.has(u) && u !== secretary);
+  const removed = [...was].filter((u) => !now.has(u));
+  if (added.length || removed.length || secretary) {
+    const name = await caseName(supabase, caseId);
+    await notify(supabase, ctx.officeId, ctx.userId, added, `عيّنك ${ctx.displayName} في فريق ${name}.`, caseId);
+    if (secretary) await notify(supabase, ctx.officeId, ctx.userId, [secretary], `عيّنك ${ctx.displayName} أمين سر هيئة التحكيم في ${name}.`, caseId);
+    await notify(supabase, ctx.officeId, ctx.userId, removed, `لم تعد في فريق ${name} (تعديل من ${ctx.displayName}).`, caseId);
+  }
   revalidatePath(`/cases/${caseId}`);
   revalidatePath("/cases");
+  revalidatePath("/", "layout");
   return { ok: true, text: "حُفظ الفريق." };
 }
 
@@ -244,6 +259,13 @@ export async function addNote(caseId: string, _: Res, f: FormData): Promise<Res>
   const supabase = await createClient();
   const { error } = await supabase.from("notes").insert({ case_id: caseId, office_id: ctx.officeId, body });
   if (error) return err(error);
+  // the case team and the expert hear of a new note
+  const [{ data: team }, { data: heads }] = await Promise.all([
+    supabase.from("case_team").select("user_id").eq("case_id", caseId).eq("office_id", ctx.officeId),
+    supabase.from("members").select("user_id").eq("office_id", ctx.officeId).eq("is_active", true).in("role", ["admin", "manager"]),
+  ]);
+  const short = body.length > 80 ? body.slice(0, 80) + "…" : body;
+  await notify(supabase, ctx.officeId, ctx.userId, [...(team ?? []), ...(heads ?? [])].map((x) => x.user_id as string), `ملاحظة جديدة من ${ctx.displayName} على ${await caseName(supabase, caseId)}: «${short}»`, caseId, `/cases/${caseId}#notes`);
   revalidatePath(`/cases/${caseId}`);
   return { ok: true, text: "" };
 }

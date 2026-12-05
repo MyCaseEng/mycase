@@ -12,6 +12,7 @@ import { themeVars } from "@/lib/countries";
 import { caseAlerts, LEVEL_ORDER } from "@/lib/alerts";
 import { normCaseNo, fmtD, days } from "@/lib/format";
 import { Bell, type CaseAlerts } from "@/components/alerts-ui";
+import { myNotifications } from "@/lib/notify";
 
 async function signOut() {
   "use server";
@@ -34,11 +35,12 @@ async function SignedIn({ children }: { children: React.ReactNode }) {
   const ctx = await getCtx();
   const supabase = await createClient();
   const arbMode = ctx.mode === "arbitration";
-  const [{ cases, lettersOf, snoozes }, info, { data: owner }, arb] = await Promise.all([
+  const [{ cases, lettersOf, snoozes }, info, { data: owner }, arb, notes] = await Promise.all([
     loadBoard(ctx.officeId, ctx.mode),
     getOfficeInfo(ctx.officeId),
     supabase.rpc("is_platform_admin"),
     arbMode ? loadArbOffice(ctx.officeId) : Promise.resolve(null),
+    myNotifications(supabase, ctx.userId, ctx.officeId),
   ]);
   const groups: CaseAlerts[] = cases
     .map((c) => ({
@@ -52,7 +54,7 @@ async function SignedIn({ children }: { children: React.ReactNode }) {
     .filter((g) => g.alerts.length)
     .sort((a, b) => LEVEL_ORDER[a.alerts[0].level] - LEVEL_ORDER[b.alerts[0].level]);
   return (
-    <Shell officeName={ctx.officeName} user={{ id: ctx.userId, name: ctx.displayName, role: roleLabel(ctx.realRole, ctx.activities), email: ctx.email }} activities={ctx.activities} mode={ctx.mode} offices={ctx.offices} officeId={ctx.officeId} canCreateOffice={!isStaffEmail(ctx.email)} signOut={signOut} bell={<Bell groups={groups} />}
+    <Shell officeName={ctx.officeName} user={{ id: ctx.userId, name: ctx.displayName, role: roleLabel(ctx.realRole, ctx.activities), email: ctx.email }} activities={ctx.activities} mode={ctx.mode} offices={ctx.offices} officeId={ctx.officeId} canCreateOffice={!isStaffEmail(ctx.email)} signOut={signOut} bell={<Bell groups={groups} notes={notes} />}
       theme={themeVars(info.country)}
       owner={owner === true}
       letterhead={<Letterhead officeName={ctx.officeName} expertName={info.expertName} country={info.country} specialty={info.specialty} />}

@@ -4,6 +4,8 @@ import Link from "next/link";
 import type { Alert, Level } from "@/lib/alerts";
 import { todayStr } from "@/lib/format";
 import { snoozeAlert } from "@/app/(app)/alerts-actions";
+import { markNotificationsRead } from "@/app/(app)/notify-actions";
+import { fmtD } from "@/lib/format";
 import { Modal } from "./ui";
 
 export type CaseAlerts = { caseId: string; label: string; alerts: Alert[] };
@@ -74,18 +76,28 @@ export function AlertLine({
   );
 }
 
-export function Bell({ groups }: { groups: CaseAlerts[] }) {
+export type BellNote = { id: string; text: string; link: string | null; created_at: string; read_at: string | null };
+
+export function Bell({ groups, notes = [] }: { groups: CaseAlerts[]; notes?: BellNote[] }) {
   const [open, setOpen] = useState(false);
   const all = groups.flatMap((g) => g.alerts);
   const urgent = all.filter((a) => a.level !== "calm").length;
   const red = all.some((a) => a.level === "red");
+  const unread = notes.filter((n) => !n.read_at).length;
+  // what was unread when the bell was opened stays marked while it is open
+  const [fresh, setFresh] = useState<string[]>([]);
+  const openBell = () => {
+    setFresh(notes.filter((n) => !n.read_at).map((n) => n.id));
+    setOpen(true);
+    if (unread) void markNotificationsRead();
+  };
   return (
     <>
-      <button onClick={() => setOpen(true)} aria-label="التنبيهات" className="relative rounded-lg border border-line bg-white px-2.5 py-1 text-lg leading-none">
+      <button onClick={openBell} aria-label="التنبيهات والإشعارات" className="relative rounded-lg border border-line bg-white px-2.5 py-1 text-lg leading-none">
         🔔
-        {urgent > 0 && (
-          <span className={`absolute -left-1.5 -top-1.5 min-w-5 rounded-full px-1 text-center text-[11px] font-bold text-white ${red ? "bg-red-600" : "bg-amber-500"}`}>
-            {urgent}
+        {urgent + unread > 0 && (
+          <span className={`absolute -left-1.5 -top-1.5 min-w-5 rounded-full px-1 text-center text-[11px] font-bold text-white ${red || unread ? "bg-red-600" : "bg-amber-500"}`}>
+            {urgent + unread}
           </span>
         )}
       </button>
@@ -97,6 +109,20 @@ export function Bell({ groups }: { groups: CaseAlerts[] }) {
               <h2 className="flex-1 text-lg font-bold">التنبيهات</h2>
               <button onClick={() => setOpen(false)} className="text-xl text-muted">×</button>
             </div>
+            {notes.length > 0 && (
+              <section className="mb-4 rounded-xl bg-white p-3">
+                <h3 className="mb-2 font-semibold">الإشعارات</h3>
+                <div className="divide-y divide-line">
+                  {notes.slice(0, 15).map((n) => (
+                    <Link key={n.id} href={n.link ?? "#"} onClick={() => setOpen(false)} className={`flex gap-2 py-2 text-sm hover:bg-background ${fresh.includes(n.id) ? "font-semibold" : "text-muted"}`}>
+                      <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${fresh.includes(n.id) ? "bg-brand" : "bg-transparent"}`} />
+                      <span className="flex-1">{n.text}</span>
+                      <span className="shrink-0 text-xs text-muted">{fmtD(n.created_at.slice(0, 10))}</span>
+                    </Link>
+                  ))}
+                </div>
+              </section>
+            )}
             {!groups.length && <p className="rounded-xl bg-white p-6 text-center text-muted">لا توجد تنبيهات. كل شيء في وقته.</p>}
             <div className="space-y-4">
               {groups.map((g) => (

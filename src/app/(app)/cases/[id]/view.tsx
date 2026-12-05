@@ -561,7 +561,7 @@ export function TeamPanel({ c, members, canWrite, arb }: { c: Case; members: Mem
     if (id && !sel.includes(id)) setSel((v) => [...v, id]);
   };
   const save = async () => {
-    const r = await setTeam(c.id, sel);
+    const r = await setTeam(c.id, sel, arb && sec !== curSec && sec ? sec : undefined);
     if (r?.ok && arb && sec !== curSec) {
       const name = sec ? nm(sec) : outside;
       const r2 = await arb.save(name);
@@ -653,7 +653,7 @@ export function NotesPanel({ c, notes, members, canWrite }: { c: Case; notes: No
   const [res, action, pending] = useActionState<Res, FormData>((s, f) => addNote(c.id, s, f), null);
   const nm = (id: string | null) => members.find((m) => m.user_id === id)?.display_name ?? "";
   return (
-    <section className={panel}>
+    <section id="notes" className={`${panel} scroll-mt-4`}>
       <h2 className="mb-3 font-semibold">سجل الملاحظات</h2>
       {canWrite && (
         <form action={action} key={notes.length} className="mb-4 flex gap-2">
