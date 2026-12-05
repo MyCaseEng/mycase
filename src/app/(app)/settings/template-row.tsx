@@ -26,7 +26,7 @@ export default function TemplateRow({ kind, label, items, srcs, isAdmin }: { kin
           <span className="text-xs text-muted">
             النموذج القياسي ·{" "}
             <a href={`/forms/${kind}.docx`} download={`${label}.docx`} className="text-brand hover:underline">
-              تنزيل للاطلاع
+              تنزيل القالب لتعديله
             </a>
           </span>
         )}
