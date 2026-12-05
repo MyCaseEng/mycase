@@ -15,7 +15,7 @@ const COLS = [700, 4600, 1600, 2100];
 const run = (t: string, b = false) =>
   `<w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/>${b ? "<w:b/><w:bCs/>" : ""}<w:rtl/><w:sz w:val="22"/><w:szCs w:val="22"/></w:rPr><w:t xml:space="preserve">${xmlEsc(t)}</w:t></w:r>`;
 const p = (t: string, o: { b?: boolean; center?: boolean } = {}) =>
-  `<w:p><w:pPr><w:bidi/><w:spacing w:before="0" w:after="0" w:line="300" w:lineRule="auto"/><w:jc w:val="${o.center ? "center" : "lowKashida"}"/></w:pPr>${run(t, o.b)}</w:p>`;
+  `<w:p><w:pPr><w:bidi/><w:spacing w:before="0" w:after="0" w:line="300" w:lineRule="auto"/><w:jc w:val="${o.center ? "center" : "both"}"/></w:pPr>${run(t, o.b)}</w:p>`;
 const cell = (w: number, body: string, o: { head?: boolean; merge?: "restart" | "continue" } = {}) =>
   `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${o.merge ? `<w:vMerge${o.merge === "restart" ? ' w:val="restart"' : ""}/>` : ""}${o.head ? `<w:shd w:val="clear" w:color="auto" w:fill="${HEAD}"/>` : ""}<w:tcMar><w:top w:w="70" w:type="dxa"/><w:left w:w="100" w:type="dxa"/><w:bottom w:w="70" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tcMar><w:vAlign w:val="center"/></w:tcPr>${body}</w:tc>`;
 

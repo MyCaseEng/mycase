@@ -24,8 +24,8 @@ const run = (text, o = {}) => new TextRun({ text, rightToLeft: true, font: FONT,
 const para = (text, o = {}) =>
   new Paragraph({
     bidirectional: true,
-    // text paragraphs: Arabic «Justify Low»; in a right-to-left paragraph END = the left edge
-    alignment: o.center ? AlignmentType.CENTER : o.left ? AlignmentType.END : AlignmentType.LOW_KASHIDA,
+    // text paragraphs: justified on both edges (no stretched letters); in a right-to-left paragraph END = the left edge
+    alignment: o.center ? AlignmentType.CENTER : o.left ? AlignmentType.END : AlignmentType.BOTH,
     spacing: { before: o.before ?? 0, after: o.after ?? 120, line: 340 },
     numbering: o.num ? { reference: o.num, level: 0 } : undefined,
     border: o.rule

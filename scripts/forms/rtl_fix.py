@@ -3,7 +3,7 @@ import sys, zipfile, re, shutil
 for path in sys.argv[1:]:
     zin = zipfile.ZipFile(path); items = {n: zin.read(n) for n in zin.namelist()}; zin.close()
     st = items["word/styles.xml"].decode()
-    st = st.replace("<w:pPrDefault/>", '<w:pPrDefault><w:pPr><w:bidi/><w:jc w:val="lowKashida"/></w:pPr></w:pPrDefault>')
+    st = st.replace("<w:pPrDefault/>", '<w:pPrDefault><w:pPr><w:bidi/><w:jc w:val="both"/></w:pPr></w:pPrDefault>')
     st = st.replace("<w:rtl/></w:rPr></w:rPrDefault>", '<w:rtl/><w:lang w:val="ar-SA" w:eastAsia="en-US" w:bidi="ar-SA"/></w:rPr></w:rPrDefault>')
     # every built-in paragraph style (Normal, list, table text…) right-to-left as well
     st = re.sub(r'(<w:style w:type="paragraph"[^>]*>)((?:(?!</w:style>).)*?)(<w:pPr>)', r'\1\2\3<w:bidi/>', st, flags=re.S)
