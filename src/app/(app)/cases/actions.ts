@@ -140,12 +140,22 @@ export async function saveParty(caseId: string, partyId: string | null, _: Res, 
     lawyer_email: s(f, "lawyer_email"),
     // the address field is on arbitration parties only (update 0032)
     ...(f.has("address") ? { address: s(f, "address") } : {}),
+    // «ينوب عنه» comes with update 0037
+    ...(f.has("rep_by") ? { rep_by: s(f, "rep_by") } : {}),
   };
   if (!row.name) return { ok: false, text: "اكتب اسم الطرف." };
   const q = partyId
     ? supabase.from("parties").update(row).eq("id", partyId).eq("office_id", ctx.officeId)
     : supabase.from("parties").insert({ ...row, case_id: caseId, office_id: ctx.officeId, sort: Date.now() % 100000 });
-  const { error } = await q;
+  let { error } = await q;
+  if (error && /rep_by/.test(error.message)) {
+    const { rep_by, ...rest } = row as typeof row & { rep_by?: string | null };
+    void rep_by;
+    ({ error } = await (partyId
+      ? supabase.from("parties").update(rest).eq("id", partyId).eq("office_id", ctx.officeId)
+      : supabase.from("parties").insert({ ...rest, case_id: caseId, office_id: ctx.officeId, sort: Date.now() % 100000 })));
+    if (!error) return { ok: true, text: "حُفظ، دون «ينوب عنه»: يلزم تشغيل تحديث قاعدة البيانات 0037." };
+  }
   if (error) return err(error);
   await addToDirectory(supabase, ctx.officeId, [row]);
   await log(partyId ? "تعديل طرف" : "إضافة طرف", caseId, null, { name: row.name });

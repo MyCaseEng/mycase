@@ -5,11 +5,12 @@ import type { OfficeInfo } from "@/lib/docs";
 import { bundleAuto, sortItems, showDate, EXPERT, GRP_LABEL, type BundleItem, type CaseFinal, type Grp } from "@/lib/bundle";
 import { bundleJob } from "@/lib/bundle-doc";
 import DocEditor, { type EditorJob } from "../doc-editor";
-import { normRole } from "@/lib/format";
+
 import { Field, Modal, inputCls } from "@/components/ui";
 import Confirm2 from "@/components/confirm2";
 import { createClient } from "@/lib/supabase/client";
 import { addAutoItems, saveItem, deleteItem, moveItem, saveFinal, finalUrl } from "./bundle-actions";
+import { pRole } from "@/lib/parties";
 
 const panel = "rounded-2xl border border-line bg-white p-5";
 const btn = "rounded-lg border border-line px-3 py-1.5 text-sm hover:bg-background disabled:opacity-50";
@@ -243,7 +244,7 @@ function ItemModal({ c, item, count, onClose }: { c: Case; item: BundleItem | nu
     const [g, pid] = w.split(":");
     if (g === "court") return c.authority || "المحكمة";
     if (g === "minutes") return EXPERT;
-    return normRole(c.parties.find((p) => p.id === pid)?.role ?? "");
+    return pRole(c.parties.find((p) => p.id === pid) ?? { role: "" });
   };
   const [provider, setProvider] = useState(item?.provider ?? providerFor(initial));
   const [err, setErr] = useState("");
@@ -286,13 +287,13 @@ function ItemModal({ c, item, count, onClose }: { c: Case; item: BundleItem | nu
             <option value="court">مستندات المحكمة</option>
             {parties.map((p) => (
               <option key={`r${p.id}`} value={`reply:${p.id}`}>
-                مذكرة رد: {normRole(p.role)} — {p.name}
+                مذكرة رد: {pRole(p)} — {p.name}
               </option>
             ))}
             <option value="minutes">محاضر الخبير</option>
             {parties.map((p) => (
               <option key={`p${p.id}`} value={`party:${p.id}`}>
-                مستندات: {normRole(p.role)} — {p.name}
+                مستندات: {pRole(p)} — {p.name}
               </option>
             ))}
           </select>

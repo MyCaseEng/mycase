@@ -3,11 +3,12 @@
 import type { Case, Ev, Party } from "@/lib/cases";
 import { arTime, dayName, OFFICE_PLACE, partyAddr, sideLine, type OfficeInfo } from "@/lib/docs";
 import { DOTS } from "@/lib/docx";
-import { fmtD, normRole, todayStr } from "@/lib/format";
+import { fmtD, todayStr } from "@/lib/format";
 import { countryName, currencyOf } from "@/lib/countries";
 import { showRef } from "@/lib/refs";
 import { APPOINTED_BY, MEMBER_ROLE, MY_ROLE, SIDE, awardDeadline, hearingsOf, itemsOf, type ArbCase, type ArbItem } from "@/lib/arb";
 import type { Filled } from "@/lib/forms";
+import { pRole } from "@/lib/parties";
 
 export const ARB_FORM_KINDS: [kind: string, label: string][] = [
   ["arb_accept", "إقرار قبول المهمة والإفصاح"],
@@ -72,7 +73,7 @@ function partiesFull(c: Case) {
   return c.parties
     .filter((p) => p.side !== 3)
     .sort((a, b) => a.side - b.side || a.sort - b.sort)
-    .map((p) => `${normRole(p.role)}: ${p.name}${p.address ? "، وعنوانه: " + p.address : "، وعنوانه: " + D}${p.lawyer ? "، ويمثله: " + p.lawyer : ""}`);
+    .map((p) => `${pRole(p)}: ${p.name}${p.address ? "، وعنوانه: " + p.address : "، وعنوانه: " + D}${p.lawyer ? "، ويمثله: " + p.lawyer : ""}`);
 }
 
 export function arbCommon(c: Case, a: ArbCase, items: ArbItem[], office: OfficeInfo, ref = "", date = todayStr()) {
@@ -112,7 +113,7 @@ export function arbCommon(c: Case, a: ArbCase, items: ArbItem[], office: OfficeI
 const toParty = (p: Party | null, toLawyer = true) => {
   if (!p) return { TO_LINE: "السادة / أطراف التحكيم المحترمين", TO_SUB: "" };
   const x = partyAddr(p, toLawyer && !!p.lawyer);
-  return { TO_LINE: `${x.title} / ${x.name} ${x.honor}`, TO_SUB: x.agent || `${normRole(p.role)} في التحكيم` };
+  return { TO_LINE: `${x.title} / ${x.name} ${x.honor}`, TO_SUB: x.agent || `${pRole(p)} في التحكيم` };
 };
 
 type Ctx = { c: Case; a: ArbCase; items: ArbItem[]; office: OfficeInfo };

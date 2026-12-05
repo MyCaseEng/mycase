@@ -9,9 +9,10 @@ import { hearingsOf, itemsOf, POST_KIND, SIDE, type ArbCase, type ArbItem } from
 import DocEditor, { type EditorJob } from "../../doc-editor";
 import { logDoc } from "../../doc-actions";
 import { issueRef } from "../../../refs/actions";
-import { fmtD, normRole } from "@/lib/format";
+import { fmtD } from "@/lib/format";
 import { Field, Modal, inputCls } from "@/components/ui";
 import { panel } from "./register";
+import { pRole } from "@/lib/parties";
 
 type Need = "party" | "ev" | "order" | "advance" | "expert" | "post" | "text" | "disclosure";
 export type ArbDoc = { kind: string; label: string; cat: string; needs: Need[]; evTypes?: string[]; hint: string };
@@ -124,7 +125,7 @@ function Chooser({ c, a, items, office, req, canWrite, onClose, onOpen }: { c: C
               <option value="all">كل الأطراف (خطاب واحد)</option>
               {parties.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {normRole(p.role)}: {p.name}
+                  {pRole(p)}: {p.name}
                   {p.lawyer ? ` (عبر وكيله ${p.lawyer})` : ""}
                 </option>
               ))}

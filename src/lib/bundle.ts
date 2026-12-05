@@ -3,7 +3,7 @@
 // then each party's documents grouped by party. Numbers follow that order.
 import type { Case, QLetter } from "@/lib/cases";
 import { procAuto } from "@/lib/docs";
-import { normRole } from "@/lib/format";
+import { pRole } from "@/lib/parties";
 
 export type Grp = "court" | "reply" | "minutes" | "party";
 export type BundleItem = {
@@ -55,7 +55,7 @@ export const showDate = (d: string) => (/^\d{4}-\d{2}-\d{2}$/.test(d) ? d.replac
 
 // the rows the platform already knows: the judgment, each reply memo, each set of minutes
 export function bundleAuto(c: Case, letters: QLetter[]): Omit<BundleItem, "id" | "case_id">[] {
-  const role = (pid?: string | null) => normRole(c.parties.find((p) => p.id === pid)?.role ?? "");
+  const role = (pid?: string | null) => pRole(c.parties.find((p) => p.id === pid) ?? { role: "" });
   const out: Omit<BundleItem, "id" | "case_id">[] = [];
   procAuto(c, letters).forEach((x, i) => {
     if (!x.att) return;

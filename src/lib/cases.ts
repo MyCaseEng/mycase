@@ -1,6 +1,7 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { todayStr, isPostponed } from "@/lib/format";
+import { rankParties } from "@/lib/parties";
 
 export type Party = {
   id: string;
@@ -14,6 +15,8 @@ export type Party = {
   lawyer_phone: string | null;
   lawyer_email: string | null;
   address?: string | null; // update 0032
+  rep_by?: string | null; // update 0037: the party of the same side who acts for this one
+  rank?: string; // «الأول، الثاني…» when the role repeats on the side (computed, not stored)
   sort: number;
 };
 export type Ev = {
@@ -86,7 +89,7 @@ async function attachPays(officeId: string, cs: Case[], caseId?: string) {
   const [{ data, error }, sm] = await Promise.all([q.order("paid_on"), sq]);
   const samples = new Set((sm.error ? [] : sm.data ?? []).map((x) => x.id as string));
   const rows = error ? null : ((data ?? []) as Pay[]);
-  return cs.map((c) => ({ ...c, ...(rows ? { pays: rows.filter((p) => p.case_id === c.id) } : {}), ...(samples.has(c.id) ? { is_sample: true } : {}) }));
+  return cs.map((c) => ({ ...c, parties: rankParties(c.parties ?? []), ...(rows ? { pays: rows.filter((p) => p.case_id === c.id) } : {}), ...(samples.has(c.id) ? { is_sample: true } : {}) }));
 }
 export type Member = { user_id: string; display_name: string; short_name: string | null; role: string; is_active: boolean };
 

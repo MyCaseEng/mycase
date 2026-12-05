@@ -17,13 +17,14 @@ import { UpdateFromPdf, SourceFileLink } from "./update-pdf";
 import { OFFICE_PLACE, sideLabel, type OfficeInfo, type ProcRow } from "@/lib/docs";
 import type { Alert } from "@/lib/alerts";
 import { AlertLine } from "@/components/alerts-ui";
-import { fmtD, inDays, dayDiff, days, money, normCaseNo, normRole, srcOf, srcLabel, todayStr, isPostponed, ROLES1, ROLES2, ROLES3 } from "@/lib/format";
+import { fmtD, inDays, dayDiff, days, money, normCaseNo, srcOf, srcLabel, todayStr, isPostponed, ROLES1, ROLES2, ROLES3 } from "@/lib/format";
 import { Field, Modal, Msg, inputCls } from "@/components/ui";
 import Confirm2 from "@/components/confirm2";
 import CaseFields from "../case-fields";
 import {
   updateCase, saveParty, deleteParty, saveEvent, deleteEvent, setTeam, addNote, deleteNote, setDelivered, trashCase, type Res,
 } from "../actions";
+import { pRole } from "@/lib/parties";
 
 export type CaseSettings = { refPrefix: string; qTemplates: Record<string, string[]>; defaultReplyDays: number };
 type P = { officeId: string; c: Case; members: Member[]; notes: Note[]; letters: QLetter[]; corr: QLetter[]; alerts: Alert[]; office: OfficeInfo; procRows: ProcRow[]; refs: Ref[]; settings: CaseSettings; canWrite: boolean; canAssign: boolean; isExpert: boolean; bundle: { items: BundleItem[]; final: CaseFinal | null } | null };
@@ -203,7 +204,7 @@ function DataPanel({ c, canWrite }: { c: Case; canWrite: boolean }) {
       )}
 
       {edit && <EditCaseModal c={c} onClose={() => setEdit(false)} />}
-      {party && <PartyModal caseId={c.id} p={party === "new" ? null : party} onClose={() => setParty(null)} />}
+      {party && <PartyModal caseId={c.id} p={party === "new" ? null : party} others={c.parties} onClose={() => setParty(null)} />}
       {hear && <HearingsModal c={c} hearings={hearings} onClose={() => setHear(false)} />}
     </section>
   );
@@ -219,7 +220,7 @@ export function SideCard({ title, ps, onEdit, canWrite }: { title: string; ps: P
           <div key={p.id} className="text-sm leading-6">
             <div className="flex items-start gap-2">
               <div className="flex-1">
-                <span className="text-muted">{normRole(p.role)}: </span>
+                <span className="text-muted">{pRole(p)}: </span>
                 <b>{p.name}</b>
               </div>
               {canWrite && (
@@ -229,6 +230,9 @@ export function SideCard({ title, ps, onEdit, canWrite }: { title: string; ps: P
               )}
             </div>
             {p.address && <div className="text-xs text-muted">{p.address}</div>}
+            {p.rep_by && ps.some((x) => x.id === p.rep_by) && (
+              <div className="text-xs text-brand">ينوب عنه: {pRole(ps.find((x) => x.id === p.rep_by)!)} — {ps.find((x) => x.id === p.rep_by)!.name}</div>
+            )}
             {(p.phone || p.email) && (
               <div className="text-xs text-muted" dir="ltr">
                 {[p.phone, p.email].filter(Boolean).join(" · ")}
@@ -272,7 +276,9 @@ function EditCaseModal({ c, onClose }: { c: Case; onClose: () => void }) {
   );
 }
 
-export function PartyModal({ caseId, p, onClose, arb }: { caseId: string; p: Party | null; onClose: () => void; arb?: boolean }) {
+export function PartyModal({ caseId, p, onClose, arb, others = [] }: { caseId: string; p: Party | null; onClose: () => void; arb?: boolean; others?: Party[] }) {
+  // the other parties of the same side, who may act for this one («ينوب عنه»)
+  const mates = p ? others.filter((x) => x.side === p.side && x.id !== p.id && x.rep_by !== p.id) : [];
   // «دليل التواصل»: a name picked from the directory fills its phone, email and address (only empty fields)
   const [dir, setDir] = useState<{ name: string; category: string; phone: string | null; email: string | null; address: string | null }[]>([]);
   useEffect(() => {
@@ -340,6 +346,17 @@ export function PartyModal({ caseId, p, onClose, arb }: { caseId: string; p: Par
         <Field label="بريد المحامي">
           <input name="lawyer_email" type="email" dir="ltr" defaultValue={p?.lawyer_email ?? ""} className={inputCls + " text-right"} />
         </Field>
+        {mates.length > 0 && (
+          <Field label="ينوب عنه طرف آخر (وكالة بين الأطراف)" wide>
+            <select name="rep_by" defaultValue={p?.rep_by ?? ""} className={inputCls}>
+              <option value="">لا — يُراسَل بصفته</option>
+              {mates.map((x) => (
+                <option key={x.id} value={x.id}>{pRole(x)}: {x.name}</option>
+              ))}
+            </select>
+            <span className="mt-1 block text-xs text-muted">تُرسل الخطابات والإيميلات إليهما معاً، ويُخاطَب النائب «بصفته عن نفسه وبالوكالة عن …».</span>
+          </Field>
+        )}
         <div className="flex items-center gap-3 sm:col-span-2">
           <button disabled={pending} className="rounded-lg bg-ink hover:bg-ink-hover px-6 py-2 font-semibold text-white disabled:opacity-60">
             حفظ

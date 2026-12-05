@@ -556,7 +556,7 @@ function PartiesPanel({ c, canWrite }: { c: Case; canWrite: boolean }) {
       {c.parties.filter((p) => p.side !== 3 && !p.address).length > 0 && (
         <p className="mt-2 text-xs text-amber-800">ينقص عنوان: {c.parties.filter((p) => p.side !== 3 && !p.address).map((p) => p.name).join("، ")}</p>
       )}
-      {party && <PartyModal caseId={c.id} p={party === "new" ? null : party} onClose={() => setParty(null)} arb />}
+      {party && <PartyModal caseId={c.id} p={party === "new" ? null : party} others={c.parties} onClose={() => setParty(null)} arb />}
     </section>
   );
 }

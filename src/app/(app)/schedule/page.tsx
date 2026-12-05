@@ -1,7 +1,8 @@
 import { getCtx } from "@/lib/office";
 import { listCases, sideOf, isDelivered } from "@/lib/cases";
-import { normCaseNo, normRole, isPostponed } from "@/lib/format";
+import { normCaseNo, isPostponed } from "@/lib/format";
 import ScheduleView, { type Item } from "./view";
+import { pRole } from "@/lib/parties";
 
 // All meetings and inspections across the office's cases (hearings are listed too, as a separate filter,
 // because the team prepares the report or a postponement letter before them).
@@ -23,7 +24,7 @@ export default async function SchedulePage() {
         note: e.note ?? "",
         caseNo: c.case_no ? `${normCaseNo(c.case_no)} ${c.case_type ?? ""}`.trim() : "بدون رقم بعد",
         parties: [p1?.name, p2?.name].filter(Boolean).join(" ضد "),
-        invited: who ? `${normRole(who.role)}: ${who.name}` : "كل الأطراف",
+        invited: who ? `${pRole(who)}: ${who.name}` : "كل الأطراف",
         delivered: isDelivered(c),
       };
     })

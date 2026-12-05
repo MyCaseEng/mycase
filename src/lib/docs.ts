@@ -3,6 +3,8 @@ import type { Case, Ev, Party, QLetter } from "@/lib/cases";
 import type { Ref } from "@/lib/refs";
 import { caseRef, fmtD, isOrg, normCaseNo, normRole, roleSide, todayStr } from "@/lib/format";
 import { signLine } from "@/lib/specialties";
+import { groupOf, groupsOf, pRole, rolesOf } from "@/lib/parties";
+import { normName } from "@/lib/contacts";
 
 export const AR_DAYS = ["الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
 export const dayName = (d: string) => AR_DAYS[new Date(d + "T00:00:00Z").getUTCDay()];
@@ -27,18 +29,19 @@ const isFem = (r: string) => /ة$|ة\s/.test(normRole(r)) || /^(المدعية|�
 export const sideOfCase = (c: Case, s: 1 | 2 | 3) => c.parties.filter((p) => p.side === s).sort((a, b) => a.sort - b.sort);
 export const sideLabel = (c: Case, s: 1 | 2) => {
   const p = sideOfCase(c, s)[0];
-  return p ? normRole(p.role) : s === 1 ? "الطرف الأول" : "الطرف الثاني";
+  return p ? pRole(p) : s === 1 ? "الطرف الأول" : "الطرف الثاني";
 };
 export function sideLine(c: Case, s: 1 | 2) {
   const g = new Map<string, string[]>();
-  sideOfCase(c, s).forEach((p) => g.set(normRole(p.role), [...(g.get(normRole(p.role)) ?? []), p.name]));
+  sideOfCase(c, s).forEach((p) => g.set(pRole(p), [...(g.get(pRole(p)) ?? []), p.name]));
   return [...g.entries()].map(([r, ns]) => `${r} : ${ns.join(" ، ")}`).join(" / ");
 }
 export const invitedOf = (c: Case, e: Ev) =>
   e.invited === "1" || e.invited === "2" ? c.parties.filter((p) => String(p.side) === e.invited) : c.parties;
 
 // Addressing: «السادة / ... المحترمين» for companies, law offices and authorities.
-type Addr = { title: string; name: string; honor: string; agent: string };
+// lines: the whole greeting when several are addressed together (one per line)
+export type Addr = { title: string; name: string; honor: string; agent: string; lines?: string };
 // The name wins over the saved type: a party called "... للتجارة والمقاولات" is a company even if saved as a person.
 function kindOf(p: { name: string; kind?: string | null }) {
   if (isOrg(p.name) || p.kind === "شركة" || p.kind === "جهة حكومية") return "شركة";
@@ -48,10 +51,50 @@ const T: Record<string, [string, string, string]> = { شركة: ["السادة",
 export function partyAddr(p: Party, toLawyer: boolean): Addr {
   if (toLawyer && p.lawyer) {
     const t = T[kindOf({ name: p.lawyer })];
-    return { title: t[0], name: p.lawyer, honor: t[1], agent: `${t[2]} ${normRole(p.role)} ${p.name}` };
+    return { title: t[0], name: p.lawyer, honor: t[1], agent: `${t[2]} ${pRole(p)} ${p.name}` };
   }
   const t = T[kindOf(p)];
   return { title: t[0], name: p.name, honor: t[1], agent: "" };
+}
+// Parties addressed together (one lawyer for several, or one party acting for others): one email, greeting each.
+// how: per party — "party" (the party itself), "lawyer" (its agent only), "both".
+export type Reach = "party" | "lawyer" | "both";
+export function groupAddr(ps: Party[], how: (p: Party) => Reach | null = () => "both"): Addr {
+  const on = ps.filter((p) => how(p));
+  if (!on.length) return { title: "السادة", name: "الأطراف", honor: "المحترمين", agent: "" };
+  const lines: string[] = [];
+  // the parties themselves; one acting for others says so
+  on.filter((p) => how(p) !== "lawyer" || !p.lawyer).forEach((p) => {
+    const t = T[kindOf(p)];
+    const repFor = ps.filter((x) => x.rep_by === p.id);
+    const as = kindOf(p) === "رجل" ? "بصفته" : "بصفتها";
+    lines.push(`${t[0]} / ${p.name} ${t[1]}` + (repFor.length ? `
+${as} عن نفسه${kindOf(p) === "رجل" ? "" : "ا"} وبالوكالة عن ${rolesOf(repFor)}` : ""));
+  });
+  // the lawyers: one line each, naming every party it acts for
+  const byLawyer = new Map<string, Party[]>();
+  on.filter((p) => how(p) !== "party" && p.lawyer).forEach((p) => {
+    const k = normName(p.lawyer!);
+    byLawyer.set(k, [...(byLawyer.get(k) ?? []), p]);
+  });
+  byLawyer.forEach((g) => {
+    const t = T[kindOf({ name: g[0].lawyer! })];
+    lines.push(`${t[0]} / ${g[0].lawyer} ${t[1]}
+${t[2]} ${rolesOf(g)}`);
+  });
+  // the main addressee, for a letter's single «إلى» line: the shared lawyer, else the one acting for the others
+  const lawyers = [...byLawyer.values()];
+  const rep = ps.find((p) => ps.some((x) => x.rep_by === p.id));
+  let main: Addr;
+  if (lawyers.length === 1 && lawyers[0].length === ps.length && ps.length > 1) {
+    const g = lawyers[0];
+    const t = T[kindOf({ name: g[0].lawyer! })];
+    main = { title: t[0], name: g[0].lawyer!, honor: t[1], agent: `${t[2]} ${rolesOf(g)}` };
+  } else if (rep) {
+    const t = T[kindOf(rep)];
+    main = { title: t[0], name: rep.name, honor: t[1], agent: `${kindOf(rep) === "رجل" ? "بصفته عن نفسه" : "بصفتها عن نفسها"} وبالوكالة عن ${rolesOf(ps.filter((x) => x.rep_by === rep.id))}` };
+  } else main = partyAddr(on[0], how(on[0]) === "lawyer");
+  return { ...main, lines: lines.join("\n") };
 }
 export function courtAddr(c: Case): Addr {
   return {
@@ -70,7 +113,7 @@ export function procAuto(c: Case, letters: QLetter[]): ProcLine[] {
   const t = todayStr();
   const L: ProcLine[] = [];
   const party = (id: string | null) => c.parties.find((p) => p.id === id);
-  const role = (p?: Party) => (p ? normRole(p.role) : "");
+  const role = (p?: Party) => (p ? pRole(p) : "");
   const assign = c.prelim_date || c.received;
   if (assign)
     L.push({ key: "assign", date: assign, ord: 0, auto: true, grp: "0", att: "الحكم",
@@ -190,16 +233,22 @@ export function caseDocs(c: Case, letters: QLetter[], refs: Ref[]): DocItem[] {
     L.push({ key: `letter-${k}`, kind: "letter", letter: k, label: x.label, sub: r ? `آخر كتاب ${fmtD(r.issued_at)}` : "كتاب للمحكمة", ref: r, category: x.cat });
   };
   const main = [...sideOfCase(c, 1), ...sideOfCase(c, 2)];
-  // 01: one notice per party that the mission has started
-  main.forEach((p) =>
-    L.push({ key: `start-${p.id}`, kind: "start", party: p, label: `إخطار ${lilRole(p.role)} ببدء المأمورية`, sub: p.name, ref: live.find((r) => r.category === "إخطار بدء المأمورية" && (r.title ?? "").includes(p.name)), category: "إخطار بدء المأمورية" })
-  );
-  // 02: one questions letter per party, prepared here (template questions, or those of the party's last letter);
+  // 01: one notice per addressee that the mission has started (parties addressed together get one)
+  const heads = groupsOf(main, [1, 2]);
+  heads.forEach((g) => {
+    const p = g[0];
+    const who = g.length > 1 ? rolesOf(g) : pRole(p);
+    const names = g.map((x) => x.name).join("، ");
+    L.push({ key: `start-${p.id}`, kind: "start", party: p, label: `إخطار ${lilRole(who)} ببدء المأمورية`, sub: names, ref: live.find((r) => r.category === "إخطار بدء المأمورية" && (r.title ?? "").includes(p.name)), category: "إخطار بدء المأمورية" });
+  });
+  // 02: one questions letter per addressee, prepared here (template questions, or those of its last letter);
   // it is sent from «المراسلات الإجرائية»
-  main.forEach((p) => {
+  heads.forEach((g) => {
+    const p = g[0];
+    const who = g.length > 1 ? rolesOf(g) : pRole(p);
     const last = letters.filter((l) => l.party_id === p.id && (!l.kind || l.kind === "questions")).slice(-1)[0];
     const r = live.filter((x) => x.category === "أسئلة واستفسارات" && (x.title ?? "").includes(p.name)).sort((a, b) => b.issued_at.localeCompare(a.issued_at))[0];
-    L.push({ key: `q-${p.id}`, kind: "q", qLetter: last, party: p, label: `أسئلة واستفسارات الخبير ${lilRole(p.role)}`, sub: r ? `${fmtD(r.issued_at)} · ${p.name}` : p.name, ref: r, category: "أسئلة واستفسارات" });
+    L.push({ key: `q-${p.id}`, kind: "q", qLetter: last, party: p, label: `أسئلة واستفسارات الخبير ${lilRole(who)}`, sub: r ? `${fmtD(r.issued_at)} · ${g.map((x) => x.name).join("، ")}` : g.map((x) => x.name).join("، "), ref: r, category: "أسئلة واستفسارات" });
   });
   const evs = c.events.filter((e) => e.type !== "جلسة").sort((a, b) => (a.date + (a.time ?? "")).localeCompare(b.date + (b.time ?? "")));
   const metWith = new Set<string>();
@@ -210,7 +259,7 @@ export function caseDocs(c: Case, letters: QLetter[], refs: Ref[]): DocItem[] {
     if (e.invited === "1" || e.invited === "2")
       inv.forEach((p) => {
         metWith.add(p.id);
-        L.push({ key: `meet-${e.id}-${p.id}`, kind: "meet", ev: e, party: p, label: `محضر الاجتماع مع ${normRole(p.role)}`, sub: `${fmtD(e.date)} · ${p.name}`, ref: refFor("محضر اجتماع", e.id, p.name), category: "محضر اجتماع" });
+        L.push({ key: `meet-${e.id}-${p.id}`, kind: "meet", ev: e, party: p, label: `محضر الاجتماع مع ${pRole(p)}`, sub: `${fmtD(e.date)} · ${p.name}`, ref: refFor("محضر اجتماع", e.id, p.name), category: "محضر اجتماع" });
       });
     else {
       inv.forEach((p) => metWith.add(p.id));
@@ -218,7 +267,7 @@ export function caseDocs(c: Case, letters: QLetter[], refs: Ref[]): DocItem[] {
     }
   });
   main.filter((p) => !metWith.has(p.id)).forEach((p) =>
-    L.push({ key: `stub-m-${p.id}`, kind: "meet", party: p, stub: true, label: `محضر الاجتماع مع ${normRole(p.role)}`, sub: `لم يُحدَّد موعد · ${p.name}`, ref: refFor("محضر اجتماع", null, p.name), category: "محضر اجتماع" })
+    L.push({ key: `stub-m-${p.id}`, kind: "meet", party: p, stub: true, label: `محضر الاجتماع مع ${pRole(p)}`, sub: `لم يُحدَّد موعد · ${p.name}`, ref: refFor("محضر اجتماع", null, p.name), category: "محضر اجتماع" })
   );
   const insps = evs.filter((e) => e.type === "معاينة");
   insps.forEach((e) => L.push({ key: `insp-${e.id}`, kind: "insp", ev: e, label: "محضر المعاينة", sub: fmtD(e.date) + (e.place ? ` · ${e.place}` : ""), ref: refFor("محضر معاينة", e.id), category: "محضر معاينة" }));
@@ -239,7 +288,8 @@ export type OfficeInfo = { expertName: string; address: string; mapUrl?: string;
 
 export function qLetterVars(c: Case, l: QLetter, ref: string, office: OfficeInfo) {
   const p = c.parties.find((x) => x.id === l.party_id);
-  const a = p ? partyAddr(p, l.send_to === "lawyer") : { title: "السادة", name: l.addressee ?? "", honor: "المحترمين", agent: "" };
+  const g = p ? groupOf(c.parties, p) : [];
+  const a = p ? (g.length > 1 ? groupAddr(g) : partyAddr(p, l.send_to === "lawyer")) : { title: "السادة", name: l.addressee ?? "", honor: "المحترمين", agent: "" };
   return {
     vars: { DATE: fmtD(l.letter_date), REF: ref || "……………", TITLE: a.title, NAME: a.name, HONOR: a.honor, AGENT: a.agent, CASE_NO: caseRef(c), DAYS: qDaysTxt(l.days), EXPERT: office.expertName },
     lists: { Q: l.questions },
@@ -267,8 +317,7 @@ export function corrMailText(c: Case, l: QLetter, label: string, office: OfficeI
               ? `نرفق لكم طيه نسخة من المحضر في الدعوى المذكورة أعلاه، للاطلاع والعلم.`
               : `نرفق لكم طيه ${label} في الدعوى المذكورة أعلاه${reply ? `، ونرجو الرد ${period}` : ""}.`;
   return [
-    `${addr.title} / ${addr.name}          ${addr.honor}`,
-    addr.agent,
+    ...(addr.lines ? [addr.lines] : [`${addr.title} / ${addr.name}          ${addr.honor}`, addr.agent]),
     "",
     "تحية طيبة وبعد،",
     "",
@@ -337,7 +386,7 @@ export const ARB_EV_TPL: Record<string, { subject: string; body: string }> = {
 export const fillTpl = (t: string, v: Record<string, string>) =>
   t.replace(/\{([^{}]+)\}/g, (m, k) => (v[k] != null ? v[k] : m)).replace(/\n{3,}/g, "\n\n").trim();
 const isUrl = (s: string) => /^https?:\/\//i.test(s.trim());
-export function evMailVars(c: Case, e: Ev, office: OfficeInfo, addressees: Party[], toLawyer: (p: Party) => boolean) {
+export function evMailVars(c: Case, e: Ev, office: OfficeInfo, addressees: Party[], how: (p: Party) => Reach | null) {
   const raw = (e.place ?? "").trim();
   const atOffice = raw === OFFICE_PLACE || raw === ARB_OFFICE_PLACE;
   // at the office: its own map link from the settings
@@ -351,10 +400,8 @@ export function evMailVars(c: Case, e: Ev, office: OfficeInfo, addressees: Party
       : link
         ? online ? "عن بُعد عبر الرابط أدناه" : "الموقع المحدد في الرابط أدناه"
         : "—";
-  const greet = addressees.map((p) => {
-    const a = partyAddr(p, toLawyer(p));
-    return `${a.title} / ${a.name} ${a.honor}${a.agent ? `\n${a.agent}` : ""}`;
-  });
+  // each side's parties together: the parties, the one acting for others, the lawyers with whom they act for
+  const greet = [1, 2, 3].map((s) => addressees.filter((p) => p.side === s && how(p))).filter((g) => g.length).map((g) => groupAddr(g, how).lines);
   return {
     المخاطب: greet.join("\n") || "السادة / الأطراف المحترمين",
     رقم_الدعوى: normCaseNo(c.case_no) || "—",

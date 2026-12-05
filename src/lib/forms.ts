@@ -2,12 +2,13 @@
 // An office that uploads its own Word template for a kind (Settings → Word templates) gets its own instead.
 import type { Case, Ev, Party, QLetter } from "@/lib/cases";
 import { corrLabel } from "@/lib/corr";
-import { arTime, dayName, invitedOf, OFFICE_PLACE, partyAddr, procAttsBySide, procLine, procList, qDaysTxt, sideLabel, sideLine, type OfficeInfo, type ProcRow } from "@/lib/docs";
+import { arTime, dayName, invitedOf, OFFICE_PLACE, groupAddr, partyAddr, procAttsBySide, procLine, procList, qDaysTxt, sideLabel, sideLine, type OfficeInfo, type ProcRow } from "@/lib/docs";
 import { DOTS } from "@/lib/docx";
 import { caseRef, fmtD, normRole, todayStr } from "@/lib/format";
 import { countryName, currencyOf, themeOf } from "@/lib/countries";
 import { signLine, specialtyOf } from "@/lib/specialties";
 import { showRef } from "@/lib/refs";
+import { groupOf, pRole } from "@/lib/parties";
 
 export const FORM_KINDS: [kind: string, label: string][] = [
   ["start", "إخطار الأطراف باستلام التكليف وبدء المأمورية"],
@@ -51,9 +52,11 @@ export function common(c: Case, office: OfficeInfo, ref = "", date = todayStr())
     CUR: cur,
   };
 }
-const toParty = (p: Party, lawyer: boolean) => {
-  const a = partyAddr(p, lawyer);
-  return { TO_LINE: `${a.title} / ${a.name} ${a.honor}`, TO_SUB: a.agent || `${normRole(p.role)} في الدعوى` };
+// a party addressed together with others (one lawyer for several, or one acting for the others): one letter to them all
+const toParty = (p: Party, lawyer: boolean, c?: Case) => {
+  const g = c ? groupOf(c.parties, p) : [p];
+  const a = g.length > 1 ? groupAddr(g) : partyAddr(p, lawyer);
+  return { TO_LINE: `${a.title} / ${a.name} ${a.honor}`, TO_SUB: a.agent || `${pRole(p)} في الدعوى` };
 };
 const where = (e: Ev | undefined, office: OfficeInfo) => {
   const raw = (e?.place ?? "").trim();
@@ -73,13 +76,13 @@ export function startForm(c: Case, p: Party, office: OfficeInfo, ref: string, re
     office.email || office.address
       ? `علماً بأن المراسلات تكون ${[office.email ? `على البريد الإلكتروني ${office.email}` : "", office.address ? `بالتسليم في مقر المكتب الكائن في ${office.address}` : ""].filter(Boolean).join(" أو ")}.`
       : "";
-  return { kind: "start", vars: { ...common(c, office, ref), ...toParty(p, false), DAYS: qDaysTxt(replyDays), CONTACT_LINE: contact }, lists: {} };
+  return { kind: "start", vars: { ...common(c, office, ref), ...toParty(p, false, c), DAYS: qDaysTxt(replyDays), CONTACT_LINE: contact }, lists: {} };
 }
 
 // 02 — the expert's questions to one party
 export function questionsForm(c: Case, l: QLetter, office: OfficeInfo, ref: string): Filled {
   const p = c.parties.find((x) => x.id === l.party_id);
-  const to = p ? toParty(p, l.send_to === "lawyer") : { TO_LINE: `السادة / ${l.addressee ?? D} المحترمين`, TO_SUB: "" };
+  const to = p ? toParty(p, l.send_to === "lawyer", c) : { TO_LINE: `السادة / ${l.addressee ?? D} المحترمين`, TO_SUB: "" };
   return {
     kind: "questions",
     vars: { ...common(c, office, ref, l.letter_date), ...to, DAYS: qDaysTxt(l.days), DUE: l.due ? `${dayName(l.due)} ${fmtD(l.due)}` : D },
@@ -92,7 +95,7 @@ export function questionsForm(c: Case, l: QLetter, office: OfficeInfo, ref: stri
 export function corrForm(c: Case, l: QLetter, office: OfficeInfo, ref: string): Filled {
   if (!l.kind || l.kind === "questions") return questionsForm(c, l, office, ref);
   const p = c.parties.find((x) => x.id === l.party_id);
-  const to = p ? toParty(p, l.send_to === "lawyer") : { TO_LINE: `السادة / ${l.addressee ?? D} المحترمين`, TO_SUB: "" };
+  const to = p ? toParty(p, l.send_to === "lawyer", c) : { TO_LINE: `السادة / ${l.addressee ?? D} المحترمين`, TO_SUB: "" };
   if (l.kind === "start" && p) return { ...startForm(c, p, office, ref, l.days), vars: { ...startForm(c, p, office, ref, l.days).vars, ...common(c, office, ref, l.letter_date), ...to } };
   const body = (l.body ?? "").split("\n").map((x) => x.trim()).filter(Boolean);
   const vars = { ...common(c, office, ref, l.letter_date), ...to, SUBJECT: corrLabel(l), DUE_LINE: corrDueLine(l) };
@@ -185,7 +188,7 @@ export function reportForm(c: Case & { proc_num?: string }, office: OfficeInfo, 
       CASE_INFO: [`الرقم ${caseRef(c)}`, c.authority, c.circuit, c.judge ? `القاضي: ${c.judge}` : "", c.claim_value != null ? `قيمة المطالبة ${amount(c.claim_value, cur)}` : ""].filter(Boolean).join("، "),
       PARTIES_REP: c.parties
         .filter((p) => p.side !== 3 || p.name)
-        .map((p) => `${normRole(p.role)}: ${p.name}${p.lawyer ? ` (وكيله: ${p.lawyer})` : ""}`)
+        .map((p) => `${pRole(p)}: ${p.name}${p.lawyer ? ` (وكيله: ${p.lawyer})` : ""}`)
         .join("؛ ") || D,
     },
     lists: {

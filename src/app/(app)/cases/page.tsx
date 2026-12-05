@@ -6,6 +6,7 @@ import { arTime } from "@/lib/docs";
 import { countryName, themeOf } from "@/lib/countries";
 import { normCaseNo, srcOf, srcLabel, fmtD, dayDiff, normRole, todayStr } from "@/lib/format";
 import CasesTable, { type Row } from "./table";
+import { pRole } from "@/lib/parties";
 
 export default async function CasesPage() {
   const ctx = await getCtx();
@@ -47,9 +48,9 @@ export default async function CasesPage() {
         const n = (v?: number | null) => (v == null ? "" : Number(v));
         return [
           normCaseNo(c.case_no), c.case_type ?? "", c.authority ?? "", c.category ?? "", srcLabel(srcOf(c)), c.circuit ?? "", c.judge ?? "", c.secretary ?? "",
-          P(1, (p) => `${normRole(p.role)}: ${p.name}${p.phone ? " — هاتف " + p.phone : ""}`),
+          P(1, (p) => `${pRole(p)}: ${p.name}${p.phone ? " — هاتف " + p.phone : ""}`),
           P(1, (p) => (p.lawyer ? p.lawyer + (p.lawyer_phone ? " — هاتف " + p.lawyer_phone : "") : "")),
-          P(2, (p) => `${normRole(p.role)}: ${p.name}${p.phone ? " — هاتف " + p.phone : ""}`),
+          P(2, (p) => `${pRole(p)}: ${p.name}${p.phone ? " — هاتف " + p.phone : ""}`),
           P(2, (p) => (p.lawyer ? p.lawyer + (p.lawyer_phone ? " — هاتف " + p.lawyer_phone : "") : "")),
           d(c.received), d(c.prelim_date), ne ? `${ne.type} ${fmtD(ne.date)}${ne.time ? " " + arTime(ne.time) : ""}` : "", d(c.deadline),
           isDelivered(c) ? "تم التسليم" : c.status, [...new Set(c.case_team.map((m) => name.get(m.user_id) ?? ""))].filter(Boolean).join("، "), d(c.report_date),

@@ -6,16 +6,17 @@
 import { useState, useTransition, useMemo } from "react";
 import type { Case, Party, QLetter } from "@/lib/cases";
 import type { Ref } from "@/lib/refs";
-import { fmtD, dayDiff, days, todayStr, normRole, caseRef } from "@/lib/format";
+import { fmtD, dayDiff, days, todayStr, caseRef } from "@/lib/format";
 import { Field, Modal, Msg, inputCls } from "@/components/ui";
 import Confirm2 from "@/components/confirm2";
 import { updateLetter, markSent, setReply, deleteLetter, recordSent, type QRes } from "../q-actions";
 import { CORR_KINDS, corrLabel, needsReply, type CorrKind } from "@/lib/corr";
 import type { CaseSettings } from "./view";
-import { attachmentLines, corrMailText, partyAddr, type OfficeInfo } from "@/lib/docs";
+import { attachmentLines, corrMailText, groupAddr, type OfficeInfo, type Reach } from "@/lib/docs";
 import { buildEml, safeName, saveBlob } from "@/lib/docx";
 import SendNow, { MailHead, useAutoCc, useOfficeMail } from "../../send-now";
 import MailFiles, { allBytes, forSending, type MailFile } from "./mail-files";
+import { groupsOf, pRole, rolesOf } from "@/lib/parties";
 
 const panel = "rounded-2xl border border-line bg-white p-5";
 const REPLY_BY_DEFAULT: Record<string, boolean> = { questions: true, start: true, docs_request: true, clarify: true, minutes: false, other: false };
@@ -42,7 +43,7 @@ export default function QuestionsPanel({ c, letters, settings, office, canWrite 
       ) : (
         <div className="space-y-2">
           {rows.map((l) => (
-            <Row key={l.id} c={c} l={l} partyName={party(l.party_id)?.name ?? l.addressee ?? "—"} partyRole={normRole(party(l.party_id)?.role)} canWrite={canWrite} onEdit={() => setEdit(l)} />
+            <Row key={l.id} c={c} l={l} partyName={party(l.party_id)?.name ?? l.addressee ?? "—"} partyRole={pRole(party(l.party_id) ?? { role: "" })} canWrite={canWrite} onEdit={() => setEdit(l)} />
           ))}
         </div>
       )}
@@ -127,11 +128,21 @@ function Compose({ c, settings, office, onClose }: { c: Case; settings: CaseSett
   const parties = useMemo(() => [...c.parties].sort((a, b) => a.side - b.side || a.sort - b.sort), [c.parties]);
   const [kind, setKind] = useState<CorrKind>("questions");
   const [title, setTitle] = useState("");
-  const [partyId, setPartyId] = useState(parties[0]?.id ?? "");
-  const p = parties.find((x) => x.id === partyId) as Party | undefined;
+  // the addressees: each party, or the parties addressed together (one lawyer for several, or one acting for others)
+  const groups = useMemo(() => groupsOf(parties), [parties]);
+  const [partyId, setPartyId] = useState(groups[0]?.[0]?.id ?? "");
+  const g = useMemo(() => groups.find((x) => x[0].id === partyId) ?? [], [groups, partyId]);
+  const p = g[0] as Party | undefined;
+  // one line per address: a lawyer acting for several parties appears once
+  const rc = useMemo(() => {
+    const own = g.filter((x) => x.email).map((x) => ({ key: "p" + x.id, email: x.email!, label: `${pRole(x)}: ${x.name}`, ps: [x], lawyer: false }));
+    const law = new Map<string, Party[]>();
+    g.filter((x) => x.lawyer_email).forEach((x) => law.set(x.lawyer_email!.toLowerCase(), [...(law.get(x.lawyer_email!.toLowerCase()) ?? []), x]));
+    return [...own, ...[...law.entries()].map(([em, ps]) => ({ key: "l" + em, email: ps[0].lawyer_email!, label: `وكيل ${rolesOf(ps)}: ${ps[0].lawyer ?? ""}`, ps, lawyer: true }))];
+  }, [g]);
   const [needs, setNeeds] = useState(true);
   const [daysN, setDaysN] = useState(settings.defaultReplyDays);
-  const [sel, setSel] = useState<string[]>(() => initialSel(parties[0]));
+  const [off, setOff] = useState<string[]>([]); // addresses unticked by hand; a party with an agent: both are ticked
   const [extra, setExtra] = useState("");
   const [cc, setCc] = useState("");
   const mail = useOfficeMail();
@@ -143,28 +154,29 @@ function Compose({ c, settings, office, onClose }: { c: Case; settings: CaseSett
   const [busy, setBusy] = useState(false);
   const label = kind === "other" ? title.trim() || "مراسلة" : CORR_KINDS.find(([k]) => k === kind)?.[1] ?? "";
 
-  function initialSel(x?: Party) {
-    if (!x) return [];
-    // a party with an agent (a lawyer): everything goes to the party and to the agent
-    return [...(x.email ? ["p"] : []), ...(x.lawyer_email ? ["l"] : [])];
-  }
   const pickParty = (id: string) => {
     setPartyId(id);
-    setSel(initialSel(parties.find((x) => x.id === id)));
+    setOff([]);
     setEdited({});
+  };
+  const chosen = rc.filter((r) => !off.includes(r.key));
+  const how = (x: Party): Reach | null => {
+    if (!chosen.length) return "party";
+    const me = chosen.some((r) => !r.lawyer && r.ps.some((y) => y.id === x.id)), ag = chosen.some((r) => r.lawyer && r.ps.some((y) => y.id === x.id));
+    return me && ag ? "both" : ag ? "lawyer" : me ? "party" : x.email || x.lawyer_email ? null : "party";
   };
   const pickKind = (k: CorrKind) => {
     setKind(k);
     setNeeds(REPLY_BY_DEFAULT[k] ?? false);
     setEdited({});
   };
-  const viaLawyer = sel.includes("l") && !sel.includes("p");
-  const due = needs ? new Date(Date.now() + daysN * 86400000).toISOString().slice(0, 10) : null;
+  const viaLawyer = g.length > 0 && g.every((x) => how(x) === "lawyer");
+  const due = needs ? new Date(new Date(todayStr() + "T00:00:00Z").getTime() + daysN * 86400000).toISOString().slice(0, 10) : null;
   const virtual = { id: "", party_id: partyId, addressee: null, letter_date: todayStr(), days: daysN, due, questions: [], ref_id: null, sent_at: null, reply_type: null, reply_date: null, reply_note: null, kind, title, needs_reply: needs } as QLetter;
-  const autoBody = p ? corrMailText(c, virtual, label, office, partyAddr(p, viaLawyer), attachmentLines(files, LETTER_WORD[kind] ?? label, "")) : "";
+  const autoBody = p ? corrMailText(c, virtual, label, office, groupAddr(g, how), attachmentLines(files, LETTER_WORD[kind] ?? label, "")) : "";
   const subject = edited.subject ?? `${label} في الدعوى رقم ${caseRef(c)}`;
   const body = edited.body ?? autoBody;
-  const toList = () => [...new Set([...(sel.includes("p") && p?.email ? [p.email] : []), ...(sel.includes("l") && p?.lawyer_email ? [p.lawyer_email] : []), ...extra.split(/[,;،\s]+/).map((x) => x.trim()).filter(Boolean)])];
+  const toList = () => [...new Set([...chosen.map((r) => r.email), ...extra.split(/[,;،\s]+/).map((x) => x.trim()).filter(Boolean)])];
   const check = () => (!p ? "اختر الطرف." : kind === "other" && !title.trim() ? "اكتب نوع المراسلة." : "");
   const record = () =>
     recordSent(c.id, { kind, title: label, partyId, letterDate: todayStr(), needsReply: needs, days: daysN, sendTo: viaLawyer ? "lawyer" : "party", files: files.filter((f) => f.on).map((f) => f.name) });
@@ -206,8 +218,8 @@ function Compose({ c, settings, office, onClose }: { c: Case; settings: CaseSett
         </Field>
         <Field label="إلى">
           <select value={partyId} onChange={(e) => pickParty(e.target.value)} className={inputCls}>
-            {parties.map((x) => (
-              <option key={x.id} value={x.id}>{normRole(x.role)}: {x.name}</option>
+            {groups.map((x) => (
+              <option key={x[0].id} value={x[0].id}>{x.length === 1 ? `${pRole(x[0])}: ${x[0].name}` : `${rolesOf(x)} (معاً): ${x.map((y) => y.name).join("، ")}`}</option>
             ))}
           </select>
         </Field>
@@ -230,20 +242,16 @@ function Compose({ c, settings, office, onClose }: { c: Case; settings: CaseSett
 
       <div className="mt-3">
       <MailHead mail={mail} cc={cc} setCc={setCc}>
-        {p?.email && (
-          <label className="flex flex-wrap items-center gap-2">
-            <input type="checkbox" checked={sel.includes("p")} onChange={(e) => { setSel(e.target.checked ? [...sel, "p"] : sel.filter((x) => x !== "p")); setEdited({}); }} />
-            {normRole(p.role)}: {p.name} <span dir="ltr" className="text-muted">{p.email}</span>
+        {rc.map((r) => (
+          <label key={r.key} className="flex flex-wrap items-center gap-2">
+            <input type="checkbox" checked={!off.includes(r.key)} onChange={(e) => { setOff(e.target.checked ? off.filter((k) => k !== r.key) : [...off, r.key]); setEdited({}); }} />
+            {r.label} <span dir="ltr" className="text-muted">{r.email}</span>
           </label>
-        )}
-        {p?.lawyer_email && (
-          <label className="flex flex-wrap items-center gap-2">
-            <input type="checkbox" checked={sel.includes("l")} onChange={(e) => { setSel(e.target.checked ? [...sel, "l"] : sel.filter((x) => x !== "l")); setEdited({}); }} />
-            وكيله: {p.lawyer ?? ""} <span dir="ltr" className="text-muted">{p.lawyer_email}</span>
-          </label>
-        )}
-        {p?.lawyer && !p.lawyer_email && <p className="text-amber-700">لهذا الطرف وكيل ({p.lawyer}) دون بريد مسجّل: أضفه من بيانات الدعوى ليصله ما يُرسل للطرف.</p>}
-        {p && !p.email && !p.lawyer_email && <p className="text-amber-700">لا يوجد بريد مسجّل لهذا الطرف ولا لوكيله. أضفه من بيانات الدعوى أو اكتبه أدناه.</p>}
+        ))}
+        {g.filter((x) => x.lawyer && !x.lawyer_email).map((x) => (
+          <p key={x.id + "nl"} className="text-amber-700">لـ{x.name} وكيل ({x.lawyer}) دون بريد مسجّل: أضفه من بيانات الدعوى ليصله ما يُرسل للطرف.</p>
+        ))}
+        {p && !rc.length && <p className="text-amber-700">لا يوجد بريد مسجّل لهذا الطرف ولا لوكيله. أضفه من بيانات الدعوى أو اكتبه أدناه.</p>}
         <input dir="ltr" value={extra} onChange={(e) => setExtra(e.target.value)} placeholder="بريد آخر (افصل بفاصلة)" className={inputCls} />
       </MailHead>
       </div>

@@ -3,27 +3,28 @@
 // the text is filled from the office template, then download an Outlook draft or copy the text.
 import { useMemo, useState } from "react";
 import type { Case, Ev, Party } from "@/lib/cases";
-import { ARB_EV_TPL, EV_TPL, evMailVars, fillTpl, invitedOf, type OfficeInfo } from "@/lib/docs";
+import { ARB_EV_TPL, EV_TPL, evMailVars, fillTpl, invitedOf, type OfficeInfo, type Reach } from "@/lib/docs";
 import { buildEml, safeName, saveBlob } from "@/lib/docx";
-import { normRole } from "@/lib/format";
+
 import { Modal, inputCls } from "@/components/ui";
 import SendNow, { MailHead, useAutoCc, useOfficeMail } from "../../send-now";
 import { logEventMail } from "../q-actions";
+import { pRole, rolesOf } from "@/lib/parties";
 
-type Rc = { key: string; email: string; label: string; party: Party; lawyer: boolean };
+type Rc = { key: string; email: string; label: string; parties: Party[]; lawyer: boolean };
 
 // arb: an arbitration file — the tribunal's wording, signed with the arbitrator's name and role in the tribunal
 // record: how the sent email is kept in the file's register (expertise: «المراسلات الإجرائية»; arbitration: its own register)
 export default function EventMail({ c, e, office, onClose, arb, record }: { c: Case; e: Ev; office: OfficeInfo; onClose: () => void; arb?: { sign: string }; record?: (to: string) => Promise<unknown> }) {
   const invited = invitedOf(c, e);
-  const rc: Rc[] = useMemo(
-    () =>
-      invited.flatMap((p) => [
-        ...(p.email ? [{ key: p.id + "p", email: p.email, label: `${normRole(p.role)}: ${p.name}`, party: p, lawyer: false }] : []),
-        ...(p.lawyer_email ? [{ key: p.id + "l", email: p.lawyer_email, label: `محامي ${normRole(p.role)}: ${p.lawyer ?? p.name}`, party: p, lawyer: true }] : []),
-      ]),
-    [invited]
-  );
+  // one line per address: a lawyer acting for several parties appears once, naming them all
+  const rc: Rc[] = useMemo(() => {
+    const own = invited.filter((p) => p.email).map((p) => ({ key: p.id + "p", email: p.email!, label: `${pRole(p)}: ${p.name}`, parties: [p], lawyer: false }));
+    const law = new Map<string, Party[]>();
+    invited.filter((p) => p.lawyer_email).forEach((p) => law.set(p.lawyer_email!.toLowerCase(), [...(law.get(p.lawyer_email!.toLowerCase()) ?? []), p]));
+    const agents = [...law.entries()].map(([em, ps]) => ({ key: "l" + em, email: ps[0].lawyer_email!, label: `وكيل ${rolesOf(ps)}: ${ps[0].lawyer ?? ""}`, parties: ps, lawyer: true }));
+    return [...own, ...agents];
+  }, [invited]);
   const [sel, setSel] = useState<string[]>(rc.map((r) => r.key));
   const [extra, setExtra] = useState("");
   const [cc, setCc] = useState("");
@@ -36,10 +37,15 @@ export default function EventMail({ c, e, office, onClose, arb, record }: { c: C
 
   // the greeting follows the chosen recipients: a lawyer who is chosen alone is addressed as the party's agent
   const chosen = rc.filter((r) => sel.includes(r.key));
-  const addressees = invited.filter((p) => !chosen.length || chosen.some((r) => r.party.id === p.id));
-  const viaLawyer = (p: Party) => chosen.some((r) => r.party.id === p.id && r.lawyer) && !chosen.some((r) => r.party.id === p.id && !r.lawyer);
+  const addressees = invited.filter((p) => !chosen.length || chosen.some((r) => r.parties.some((x) => x.id === p.id)));
+  // how each party is reached: itself, its agent, or both (the greeting names each, grouped per lawyer)
+  const how = (p: Party): Reach | null => {
+    if (!chosen.length) return "both";
+    const me = chosen.some((r) => !r.lawyer && r.parties.some((x) => x.id === p.id)), ag = chosen.some((r) => r.lawyer && r.parties.some((x) => x.id === p.id));
+    return me && ag ? "both" : ag ? "lawyer" : me ? "party" : null;
+  };
   const tpl = arb ? ARB_EV_TPL[e.type] ?? ARB_EV_TPL["جلسة استماع"] : EV_TPL[e.type as "اجتماع" | "معاينة"] ?? EV_TPL["اجتماع"];
-  const vars = { ...evMailVars(c, e, office, addressees, viaLawyer), ...(arb ? { اسم_الخبير: arb.sign } : {}) };
+  const vars = { ...evMailVars(c, e, office, addressees, how), ...(arb ? { اسم_الخبير: arb.sign } : {}) };
   const auto = { subject: fillTpl(tpl.subject, vars), body: fillTpl(tpl.body, vars) };
   const [subject, setSubject] = useState(auto.subject);
   const [body, setBody] = useState(auto.body);

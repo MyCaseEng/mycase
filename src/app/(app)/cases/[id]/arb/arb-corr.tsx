@@ -4,17 +4,18 @@
 // attaches the files, checks the email and sends — or records a letter sent another way (hand delivery, courier…).
 // Each one is a notice for the annulment check (Art. 33(2)(b)): to whom, when, how, and the proof of receipt (Art. 4).
 import { useState, useTransition } from "react";
-import type { Case } from "@/lib/cases";
+import type { Case, Party } from "@/lib/cases";
 import { addDays, hearingsOf, itemsOf, NOTICE_METHOD, SIDE, type ArbCase, type ArbItem } from "@/lib/arb";
-import { attachmentLines, partyAddr, sideLine, type OfficeInfo } from "@/lib/docs";
+import { attachmentLines, groupAddr, sideLine, type OfficeInfo, type Reach } from "@/lib/docs";
 import { buildEml, safeName, saveBlob } from "@/lib/docx";
-import { fmtD, normRole, todayStr } from "@/lib/format";
+import { fmtD, todayStr } from "@/lib/format";
 import { Field, Modal, Msg, inputCls } from "@/components/ui";
 import Confirm2 from "@/components/confirm2";
 import { saveItem, deleteItem, type Res } from "../../arb-actions";
 import SendNow, { MailHead, useAutoCc, useOfficeMail } from "../../../send-now";
 import MailFiles, { allBytes, forSending, type MailFile } from "../mail-files";
 import { panel, btn } from "./register";
+import { pRole, rolesOf } from "@/lib/parties";
 
 type Kind = "notice" | "docs_request" | "clarify" | "minutes" | "order" | "other" | "event";
 const KINDS: [Kind, string, boolean][] = [
@@ -147,10 +148,13 @@ function Compose({ c, a, items, office, onClose }: { c: Case; a: ArbCase; items:
   const [proof, setProof] = useState("");
   const sides = to === "claimant" ? [1] : to === "respondent" ? [2] : [1, 2];
   const invited = c.parties.filter((p) => sides.includes(p.side));
-  const rc = invited.flatMap((p) => [
-    ...(p.email ? [{ key: p.id + "p", email: p.email, label: `${normRole(p.role)}: ${p.name}`, p, lawyer: false }] : []),
-    ...(p.lawyer_email ? [{ key: p.id + "l", email: p.lawyer_email, label: `وكيل ${normRole(p.role)}: ${p.lawyer ?? p.name}`, p, lawyer: true }] : []),
-  ]);
+  // one line per address: a lawyer acting for several parties appears once, naming them all
+  const law = new Map<string, Party[]>();
+  invited.filter((p) => p.lawyer_email).forEach((p) => law.set(p.lawyer_email!.toLowerCase(), [...(law.get(p.lawyer_email!.toLowerCase()) ?? []), p]));
+  const rc = [
+    ...invited.filter((p) => p.email).map((p) => ({ key: p.id + "p", email: p.email!, label: `${pRole(p)}: ${p.name}`, ps: [p], lawyer: false })),
+    ...[...law.entries()].map(([em, ps]) => ({ key: "l" + em, email: ps[0].lawyer_email!, label: `وكيل ${rolesOf(ps)}: ${ps[0].lawyer ?? ""}`, ps, lawyer: true })),
+  ];
   const [off, setOff] = useState<string[]>([]); // recipients unticked by hand; every address of the addressee is ticked
   const [extra, setExtra] = useState("");
   const [cc, setCc] = useState("");
@@ -164,10 +168,13 @@ function Compose({ c, a, items, office, onClose }: { c: Case; a: ArbCase; items:
   const label = kind === "other" ? title.trim() || "مراسلة" : kindLabel(kind);
   const chosen = rc.filter((r) => !off.includes(r.key));
   const due = needs ? addDays(todayStr(), daysN) : null;
-  const greet = (chosen.length ? invited.filter((p) => chosen.some((r) => r.p.id === p.id)) : invited).map((p) => {
-    const ad = partyAddr(p, chosen.some((r) => r.p.id === p.id && r.lawyer) && !chosen.some((r) => r.p.id === p.id && !r.lawyer));
-    return `${ad.title} / ${ad.name} ${ad.honor}${ad.agent ? "\n" + ad.agent : ""}`;
-  });
+  // each side's parties together: the parties, the one acting for others, the lawyers with whom they act for
+  const how = (p: Party): Reach | null => {
+    if (!chosen.length) return "both";
+    const me = chosen.some((r) => !r.lawyer && r.ps.some((x) => x.id === p.id)), ag = chosen.some((r) => r.lawyer && r.ps.some((x) => x.id === p.id));
+    return me && ag ? "both" : ag ? "lawyer" : me ? "party" : null;
+  };
+  const greet = sides.map((s) => invited.filter((p) => p.side === s && how(p))).filter((g) => g.length).map((g) => groupAddr(g, how).lines);
   const sign = `${a.my_role === "chair" ? "رئيس هيئة التحكيم" : a.my_role === "co" ? "عضو هيئة التحكيم" : a.my_role === "secretary" ? "أمين سر هيئة التحكيم" : "المحكّم"} / ${office.expertName || ""}`;
   const period = due ? ` في موعد أقصاه ${fmtD(due)}` : "";
   const lead =
