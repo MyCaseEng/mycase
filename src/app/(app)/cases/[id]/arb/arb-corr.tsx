@@ -12,7 +12,7 @@ import { fmtD, normRole, todayStr } from "@/lib/format";
 import { Field, Modal, Msg, inputCls } from "@/components/ui";
 import Confirm2 from "@/components/confirm2";
 import { saveItem, deleteItem, type Res } from "../../arb-actions";
-import SendNow, { useAutoCc, useOfficeMail } from "../../../send-now";
+import SendNow, { MailHead, useAutoCc, useOfficeMail } from "../../../send-now";
 import MailFiles, { allBytes, forSending, type MailFile } from "../mail-files";
 import { panel, btn } from "./register";
 
@@ -282,8 +282,8 @@ function Compose({ c, a, items, office, onClose }: { c: Case; a: ArbCase; items:
         )}
       </div>
 
-      <div className="mt-3 space-y-1 rounded-lg border border-line p-3 text-sm">
-        <div className="mb-1 text-muted">المرسل إليهم</div>
+      <div className="mt-3">
+      <MailHead mail={mail} cc={cc} setCc={setCc}>
         {rc.map((r) => (
           <label key={r.key} className="flex flex-wrap items-center gap-2">
             <input type="checkbox" checked={!off.includes(r.key)} onChange={(e) => { setOff(e.target.checked ? off.filter((k) => k !== r.key) : [...off, r.key]); reset(); }} />
@@ -291,8 +291,8 @@ function Compose({ c, a, items, office, onClose }: { c: Case; a: ArbCase; items:
           </label>
         ))}
         {!rc.length && <p className="text-amber-700">لا يوجد بريد مسجّل لهذا الطرف ولا لوكيله. أضفه من «الأطراف»، أو اكتبه أدناه.</p>}
-        <input dir="ltr" value={extra} onChange={(e) => setExtra(e.target.value)} placeholder="بريد إضافي (افصل بفاصلة)" className={inputCls} />
-        <input dir="ltr" value={cc} onChange={(e) => setCc(e.target.value)} placeholder="نسخة (CC)" className={inputCls} />
+        <input dir="ltr" value={extra} onChange={(e) => setExtra(e.target.value)} placeholder="بريد آخر (افصل بفاصلة)" className={inputCls} />
+      </MailHead>
       </div>
 
 

@@ -70,9 +70,44 @@ export default function SendNow({ mail, caseId, prepare, onSent, disabled }: { m
         className={`rounded-lg px-5 py-2 font-semibold text-white disabled:opacity-60 ${arm ? "bg-red-700 hover:bg-red-800" : "bg-brand hover:opacity-90"}`}
         title={`يُرسل من ${box.email} ويُحفظ في «المرسل» في ${box.name}`}
       >
-        {busy ? "جارٍ الإرسال…" : arm ? "اضغط مرة أخرى لتأكيد الإرسال" : `✉ إرسال الآن من ${box.email}`}
+        {busy ? "جارٍ الإرسال…" : arm ? "اضغط مرة أخرى لتأكيد الإرسال" : "✉ إرسال الآن"}
       </button>
       {msg && <span className={`text-sm ${msg.ok ? "text-green-700" : "text-red-700"}`}>{msg.text}</span>}
+    </div>
+  );
+}
+
+// Top of every email window: «المرسل» (the office mailbox set in the settings, shown but not editable),
+// then «المرسل إليه» (children: the parties to choose and the extra address), then «نسخة (CC)».
+export function MailHead({ mail, cc, setCc, children, toLabel = "المرسل إليه" }: { mail: OfficeMail | null | undefined; cc: string; setCc: (v: string) => void; children: React.ReactNode; toLabel?: string }) {
+  const box = mail?.box;
+  const row = "grid gap-1 sm:grid-cols-[7rem_1fr] sm:items-start sm:gap-3";
+  return (
+    <div className="space-y-3 rounded-lg border border-line p-3 text-sm">
+      <div className={row}>
+        <span className="pt-2 text-muted">المرسل</span>
+        <div className="flex cursor-not-allowed select-none flex-wrap items-center gap-2 rounded-lg border border-line bg-background px-3 py-2 text-muted" title="يُضبط من الإعدادات ← البريد الإلكتروني">
+          {box ? (
+            <>
+              <span>🔒</span>
+              <span dir="ltr" className="font-semibold text-ink">{box.email}</span>
+              <span className="text-xs">({box.name} · من الإعدادات)</span>
+            </>
+          ) : mail === undefined ? (
+            <span>…</span>
+          ) : (
+            <span>لم يُربط بريد المكتب بعد (الإعدادات ← البريد الإلكتروني). يمكنك التنزيل كمسودة Outlook أو الفتح ببرنامج البريد.</span>
+          )}
+        </div>
+      </div>
+      <div className={row}>
+        <span className="pt-1 text-muted">{toLabel}</span>
+        <div className="space-y-1">{children}</div>
+      </div>
+      <div className={row}>
+        <span className="pt-2 text-muted">نسخة (CC)</span>
+        <input dir="ltr" value={cc} onChange={(e) => setCc(e.target.value)} placeholder="افصل بين العناوين بفاصلة" className="w-full rounded-lg border border-line px-3 py-2" />
+      </div>
     </div>
   );
 }

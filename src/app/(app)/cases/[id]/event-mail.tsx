@@ -7,7 +7,7 @@ import { ARB_EV_TPL, EV_TPL, evMailVars, fillTpl, invitedOf, type OfficeInfo } f
 import { buildEml, safeName, saveBlob } from "@/lib/docx";
 import { normRole } from "@/lib/format";
 import { Modal, inputCls } from "@/components/ui";
-import SendNow, { useAutoCc, useOfficeMail } from "../../send-now";
+import SendNow, { MailHead, useAutoCc, useOfficeMail } from "../../send-now";
 import { logEventMail } from "../q-actions";
 
 type Rc = { key: string; email: string; label: string; party: Party; lawyer: boolean };
@@ -67,8 +67,8 @@ export default function EventMail({ c, e, office, onClose, arb, record }: { c: C
 
   return (
     <Modal title={`إيميل ${e.type} · ${e.date.replace(/-/g, ".")}`} onClose={onClose} width="max-w-3xl">
-      <div className="space-y-1 rounded-lg border border-line p-3 text-sm">
-        <div className="mb-1 text-muted">المرسل إليهم</div>
+      <div className="">
+      <MailHead mail={mail} cc={cc} setCc={setCc}>
         {rc.map((r) => (
           <label key={r.key} className="flex flex-wrap items-center gap-2">
             <input type="checkbox" checked={sel.includes(r.key)} onChange={(ev) => setSel(ev.target.checked ? [...sel, r.key] : sel.filter((k) => k !== r.key))} />
@@ -76,8 +76,8 @@ export default function EventMail({ c, e, office, onClose, arb, record }: { c: C
           </label>
         ))}
         {!rc.length && <p className="text-amber-700">لا يوجد بريد مسجّل للأطراف المدعوّين ولا لوكلائهم. أضفه من {arb ? "أطراف التحكيم" : "بيانات الدعوى"}، أو اكتبه أدناه.</p>}
-        <input dir="ltr" value={extra} onChange={(ev) => setExtra(ev.target.value)} placeholder="بريد إضافي (افصل بفاصلة)" className={inputCls} />
-        <input dir="ltr" value={cc} onChange={(ev) => setCc(ev.target.value)} placeholder="نسخة (CC)" className={inputCls} />
+        <input dir="ltr" value={extra} onChange={(ev) => setExtra(ev.target.value)} placeholder="بريد آخر (افصل بفاصلة)" className={inputCls} />
+      </MailHead>
       </div>
       <label className="mt-3 block text-sm">
         <span className="text-muted">الموضوع</span>

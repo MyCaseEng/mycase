@@ -14,7 +14,7 @@ import { CORR_KINDS, corrLabel, needsReply, type CorrKind } from "@/lib/corr";
 import type { CaseSettings } from "./view";
 import { attachmentLines, corrMailText, partyAddr, type OfficeInfo } from "@/lib/docs";
 import { buildEml, safeName, saveBlob } from "@/lib/docx";
-import SendNow, { useAutoCc, useOfficeMail } from "../../send-now";
+import SendNow, { MailHead, useAutoCc, useOfficeMail } from "../../send-now";
 import MailFiles, { allBytes, forSending, type MailFile } from "./mail-files";
 
 const panel = "rounded-2xl border border-line bg-white p-5";
@@ -227,8 +227,8 @@ function Compose({ c, settings, office, onClose }: { c: Case; settings: CaseSett
         )}
       </div>
 
-      <div className="mt-3 space-y-1 rounded-lg border border-line p-3 text-sm">
-        <div className="mb-1 text-muted">المرسل إليه</div>
+      <div className="mt-3">
+      <MailHead mail={mail} cc={cc} setCc={setCc}>
         {p?.email && (
           <label className="flex flex-wrap items-center gap-2">
             <input type="checkbox" checked={sel.includes("p")} onChange={(e) => { setSel(e.target.checked ? [...sel, "p"] : sel.filter((x) => x !== "p")); setEdited({}); }} />
@@ -242,8 +242,8 @@ function Compose({ c, settings, office, onClose }: { c: Case; settings: CaseSett
           </label>
         )}
         {p && !p.email && !p.lawyer_email && <p className="text-amber-700">لا يوجد بريد مسجّل لهذا الطرف ولا لوكيله. أضفه من بيانات الدعوى أو اكتبه أدناه.</p>}
-        <input dir="ltr" value={extra} onChange={(e) => setExtra(e.target.value)} placeholder="بريد إضافي (افصل بفاصلة)" className={inputCls} />
-        <input dir="ltr" value={cc} onChange={(e) => setCc(e.target.value)} placeholder="نسخة (CC)" className={inputCls} />
+        <input dir="ltr" value={extra} onChange={(e) => setExtra(e.target.value)} placeholder="بريد آخر (افصل بفاصلة)" className={inputCls} />
+      </MailHead>
       </div>
 
 
